@@ -253,6 +253,17 @@ export function buildRoomSchema(locations = [], { includeBeds = true } = {}) {
     submitLabel: "Add Room",
     fields: [
       { name: "name", label: "Room Number", type: "text", placeholder: "e.g. 101", required: true },
+      {
+        name: "type",
+        label: "Room Type",
+        type: "select",
+        options: [
+          { value: "Standard", label: "Standard" },
+          { value: "VIP", label: "VIP" },
+        ],
+        defaultValue: "Standard",
+        required: true,
+      },
       { name: "locationId", label: "Location", type: "select", options: locationOptions, required: true },
       { name: "floorId", label: "Floor", type: "select", options: floorOptions, required: true },
       ...(includeBeds
