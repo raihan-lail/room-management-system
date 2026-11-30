@@ -217,6 +217,7 @@ export type RoomWhereInput = {
   floor?: Prisma.XOR<Prisma.FloorScalarRelationFilter, Prisma.FloorWhereInput>
   beds?: Prisma.BedListRelationFilter
   allocation?: Prisma.XOR<Prisma.RoomAllocationNullableScalarRelationFilter, Prisma.RoomAllocationWhereInput> | null
+  mapObjects?: Prisma.FloorMapObjectListRelationFilter
 }
 
 export type RoomOrderByWithRelationInput = {
@@ -232,6 +233,7 @@ export type RoomOrderByWithRelationInput = {
   floor?: Prisma.FloorOrderByWithRelationInput
   beds?: Prisma.BedOrderByRelationAggregateInput
   allocation?: Prisma.RoomAllocationOrderByWithRelationInput
+  mapObjects?: Prisma.FloorMapObjectOrderByRelationAggregateInput
 }
 
 export type RoomWhereUniqueInput = Prisma.AtLeast<{
@@ -251,6 +253,7 @@ export type RoomWhereUniqueInput = Prisma.AtLeast<{
   floor?: Prisma.XOR<Prisma.FloorScalarRelationFilter, Prisma.FloorWhereInput>
   beds?: Prisma.BedListRelationFilter
   allocation?: Prisma.XOR<Prisma.RoomAllocationNullableScalarRelationFilter, Prisma.RoomAllocationWhereInput> | null
+  mapObjects?: Prisma.FloorMapObjectListRelationFilter
 }, "id" | "name" | "floorId_name">
 
 export type RoomOrderByWithAggregationInput = {
@@ -295,6 +298,7 @@ export type RoomCreateInput = {
   floor: Prisma.FloorCreateNestedOneWithoutRoomsInput
   beds?: Prisma.BedCreateNestedManyWithoutRoomInput
   allocation?: Prisma.RoomAllocationCreateNestedOneWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectCreateNestedManyWithoutRoomInput
 }
 
 export type RoomUncheckedCreateInput = {
@@ -309,6 +313,7 @@ export type RoomUncheckedCreateInput = {
   updatedAt?: Date | string
   beds?: Prisma.BedUncheckedCreateNestedManyWithoutRoomInput
   allocation?: Prisma.RoomAllocationUncheckedCreateNestedOneWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedCreateNestedManyWithoutRoomInput
 }
 
 export type RoomUpdateInput = {
@@ -323,6 +328,7 @@ export type RoomUpdateInput = {
   floor?: Prisma.FloorUpdateOneRequiredWithoutRoomsNestedInput
   beds?: Prisma.BedUpdateManyWithoutRoomNestedInput
   allocation?: Prisma.RoomAllocationUpdateOneWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUpdateManyWithoutRoomNestedInput
 }
 
 export type RoomUncheckedUpdateInput = {
@@ -337,6 +343,7 @@ export type RoomUncheckedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   beds?: Prisma.BedUncheckedUpdateManyWithoutRoomNestedInput
   allocation?: Prisma.RoomAllocationUncheckedUpdateOneWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedUpdateManyWithoutRoomNestedInput
 }
 
 export type RoomCreateManyInput = {
@@ -430,6 +437,11 @@ export type RoomScalarRelationFilter = {
   isNot?: Prisma.RoomWhereInput
 }
 
+export type RoomNullableScalarRelationFilter = {
+  is?: Prisma.RoomWhereInput | null
+  isNot?: Prisma.RoomWhereInput | null
+}
+
 export type RoomCreateNestedManyWithoutFloorInput = {
   create?: Prisma.XOR<Prisma.RoomCreateWithoutFloorInput, Prisma.RoomUncheckedCreateWithoutFloorInput> | Prisma.RoomCreateWithoutFloorInput[] | Prisma.RoomUncheckedCreateWithoutFloorInput[]
   connectOrCreate?: Prisma.RoomCreateOrConnectWithoutFloorInput | Prisma.RoomCreateOrConnectWithoutFloorInput[]
@@ -500,6 +512,22 @@ export type RoomUpdateOneRequiredWithoutAllocationNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.RoomUpdateToOneWithWhereWithoutAllocationInput, Prisma.RoomUpdateWithoutAllocationInput>, Prisma.RoomUncheckedUpdateWithoutAllocationInput>
 }
 
+export type RoomCreateNestedOneWithoutMapObjectsInput = {
+  create?: Prisma.XOR<Prisma.RoomCreateWithoutMapObjectsInput, Prisma.RoomUncheckedCreateWithoutMapObjectsInput>
+  connectOrCreate?: Prisma.RoomCreateOrConnectWithoutMapObjectsInput
+  connect?: Prisma.RoomWhereUniqueInput
+}
+
+export type RoomUpdateOneWithoutMapObjectsNestedInput = {
+  create?: Prisma.XOR<Prisma.RoomCreateWithoutMapObjectsInput, Prisma.RoomUncheckedCreateWithoutMapObjectsInput>
+  connectOrCreate?: Prisma.RoomCreateOrConnectWithoutMapObjectsInput
+  upsert?: Prisma.RoomUpsertWithoutMapObjectsInput
+  disconnect?: Prisma.RoomWhereInput | boolean
+  delete?: Prisma.RoomWhereInput | boolean
+  connect?: Prisma.RoomWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.RoomUpdateToOneWithWhereWithoutMapObjectsInput, Prisma.RoomUpdateWithoutMapObjectsInput>, Prisma.RoomUncheckedUpdateWithoutMapObjectsInput>
+}
+
 export type RoomCreateWithoutFloorInput = {
   id?: string
   name: string
@@ -511,6 +539,7 @@ export type RoomCreateWithoutFloorInput = {
   updatedAt?: Date | string
   beds?: Prisma.BedCreateNestedManyWithoutRoomInput
   allocation?: Prisma.RoomAllocationCreateNestedOneWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectCreateNestedManyWithoutRoomInput
 }
 
 export type RoomUncheckedCreateWithoutFloorInput = {
@@ -524,6 +553,7 @@ export type RoomUncheckedCreateWithoutFloorInput = {
   updatedAt?: Date | string
   beds?: Prisma.BedUncheckedCreateNestedManyWithoutRoomInput
   allocation?: Prisma.RoomAllocationUncheckedCreateNestedOneWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedCreateNestedManyWithoutRoomInput
 }
 
 export type RoomCreateOrConnectWithoutFloorInput = {
@@ -578,6 +608,7 @@ export type RoomCreateWithoutBedsInput = {
   updatedAt?: Date | string
   floor: Prisma.FloorCreateNestedOneWithoutRoomsInput
   allocation?: Prisma.RoomAllocationCreateNestedOneWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectCreateNestedManyWithoutRoomInput
 }
 
 export type RoomUncheckedCreateWithoutBedsInput = {
@@ -591,6 +622,7 @@ export type RoomUncheckedCreateWithoutBedsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   allocation?: Prisma.RoomAllocationUncheckedCreateNestedOneWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedCreateNestedManyWithoutRoomInput
 }
 
 export type RoomCreateOrConnectWithoutBedsInput = {
@@ -620,6 +652,7 @@ export type RoomUpdateWithoutBedsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   floor?: Prisma.FloorUpdateOneRequiredWithoutRoomsNestedInput
   allocation?: Prisma.RoomAllocationUpdateOneWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUpdateManyWithoutRoomNestedInput
 }
 
 export type RoomUncheckedUpdateWithoutBedsInput = {
@@ -633,6 +666,7 @@ export type RoomUncheckedUpdateWithoutBedsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   allocation?: Prisma.RoomAllocationUncheckedUpdateOneWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedUpdateManyWithoutRoomNestedInput
 }
 
 export type RoomCreateWithoutAllocationInput = {
@@ -646,6 +680,7 @@ export type RoomCreateWithoutAllocationInput = {
   updatedAt?: Date | string
   floor: Prisma.FloorCreateNestedOneWithoutRoomsInput
   beds?: Prisma.BedCreateNestedManyWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectCreateNestedManyWithoutRoomInput
 }
 
 export type RoomUncheckedCreateWithoutAllocationInput = {
@@ -659,6 +694,7 @@ export type RoomUncheckedCreateWithoutAllocationInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   beds?: Prisma.BedUncheckedCreateNestedManyWithoutRoomInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedCreateNestedManyWithoutRoomInput
 }
 
 export type RoomCreateOrConnectWithoutAllocationInput = {
@@ -688,6 +724,7 @@ export type RoomUpdateWithoutAllocationInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   floor?: Prisma.FloorUpdateOneRequiredWithoutRoomsNestedInput
   beds?: Prisma.BedUpdateManyWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUpdateManyWithoutRoomNestedInput
 }
 
 export type RoomUncheckedUpdateWithoutAllocationInput = {
@@ -701,6 +738,79 @@ export type RoomUncheckedUpdateWithoutAllocationInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   beds?: Prisma.BedUncheckedUpdateManyWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedUpdateManyWithoutRoomNestedInput
+}
+
+export type RoomCreateWithoutMapObjectsInput = {
+  id?: string
+  name: string
+  type?: string
+  description?: string | null
+  row?: string | null
+  isBookable?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  floor: Prisma.FloorCreateNestedOneWithoutRoomsInput
+  beds?: Prisma.BedCreateNestedManyWithoutRoomInput
+  allocation?: Prisma.RoomAllocationCreateNestedOneWithoutRoomInput
+}
+
+export type RoomUncheckedCreateWithoutMapObjectsInput = {
+  id?: string
+  floorId: string
+  name: string
+  type?: string
+  description?: string | null
+  row?: string | null
+  isBookable?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  beds?: Prisma.BedUncheckedCreateNestedManyWithoutRoomInput
+  allocation?: Prisma.RoomAllocationUncheckedCreateNestedOneWithoutRoomInput
+}
+
+export type RoomCreateOrConnectWithoutMapObjectsInput = {
+  where: Prisma.RoomWhereUniqueInput
+  create: Prisma.XOR<Prisma.RoomCreateWithoutMapObjectsInput, Prisma.RoomUncheckedCreateWithoutMapObjectsInput>
+}
+
+export type RoomUpsertWithoutMapObjectsInput = {
+  update: Prisma.XOR<Prisma.RoomUpdateWithoutMapObjectsInput, Prisma.RoomUncheckedUpdateWithoutMapObjectsInput>
+  create: Prisma.XOR<Prisma.RoomCreateWithoutMapObjectsInput, Prisma.RoomUncheckedCreateWithoutMapObjectsInput>
+  where?: Prisma.RoomWhereInput
+}
+
+export type RoomUpdateToOneWithWhereWithoutMapObjectsInput = {
+  where?: Prisma.RoomWhereInput
+  data: Prisma.XOR<Prisma.RoomUpdateWithoutMapObjectsInput, Prisma.RoomUncheckedUpdateWithoutMapObjectsInput>
+}
+
+export type RoomUpdateWithoutMapObjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  row?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isBookable?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  floor?: Prisma.FloorUpdateOneRequiredWithoutRoomsNestedInput
+  beds?: Prisma.BedUpdateManyWithoutRoomNestedInput
+  allocation?: Prisma.RoomAllocationUpdateOneWithoutRoomNestedInput
+}
+
+export type RoomUncheckedUpdateWithoutMapObjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  floorId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  row?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isBookable?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  beds?: Prisma.BedUncheckedUpdateManyWithoutRoomNestedInput
+  allocation?: Prisma.RoomAllocationUncheckedUpdateOneWithoutRoomNestedInput
 }
 
 export type RoomCreateManyFloorInput = {
@@ -725,6 +835,7 @@ export type RoomUpdateWithoutFloorInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   beds?: Prisma.BedUpdateManyWithoutRoomNestedInput
   allocation?: Prisma.RoomAllocationUpdateOneWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUpdateManyWithoutRoomNestedInput
 }
 
 export type RoomUncheckedUpdateWithoutFloorInput = {
@@ -738,6 +849,7 @@ export type RoomUncheckedUpdateWithoutFloorInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   beds?: Prisma.BedUncheckedUpdateManyWithoutRoomNestedInput
   allocation?: Prisma.RoomAllocationUncheckedUpdateOneWithoutRoomNestedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedUpdateManyWithoutRoomNestedInput
 }
 
 export type RoomUncheckedUpdateManyWithoutFloorInput = {
@@ -758,10 +870,12 @@ export type RoomUncheckedUpdateManyWithoutFloorInput = {
 
 export type RoomCountOutputType = {
   beds: number
+  mapObjects: number
 }
 
 export type RoomCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   beds?: boolean | RoomCountOutputTypeCountBedsArgs
+  mapObjects?: boolean | RoomCountOutputTypeCountMapObjectsArgs
 }
 
 /**
@@ -781,6 +895,13 @@ export type RoomCountOutputTypeCountBedsArgs<ExtArgs extends runtime.Types.Exten
   where?: Prisma.BedWhereInput
 }
 
+/**
+ * RoomCountOutputType without action
+ */
+export type RoomCountOutputTypeCountMapObjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.FloorMapObjectWhereInput
+}
+
 
 export type RoomSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -795,6 +916,7 @@ export type RoomSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   floor?: boolean | Prisma.FloorDefaultArgs<ExtArgs>
   beds?: boolean | Prisma.Room$bedsArgs<ExtArgs>
   allocation?: boolean | Prisma.Room$allocationArgs<ExtArgs>
+  mapObjects?: boolean | Prisma.Room$mapObjectsArgs<ExtArgs>
   _count?: boolean | Prisma.RoomCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["room"]>
 
@@ -841,6 +963,7 @@ export type RoomInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   floor?: boolean | Prisma.FloorDefaultArgs<ExtArgs>
   beds?: boolean | Prisma.Room$bedsArgs<ExtArgs>
   allocation?: boolean | Prisma.Room$allocationArgs<ExtArgs>
+  mapObjects?: boolean | Prisma.Room$mapObjectsArgs<ExtArgs>
   _count?: boolean | Prisma.RoomCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type RoomIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -856,6 +979,7 @@ export type $RoomPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     floor: Prisma.$FloorPayload<ExtArgs>
     beds: Prisma.$BedPayload<ExtArgs>[]
     allocation: Prisma.$RoomAllocationPayload<ExtArgs> | null
+    mapObjects: Prisma.$FloorMapObjectPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1264,6 +1388,7 @@ export interface Prisma__RoomClient<T, Null = never, ExtArgs extends runtime.Typ
   floor<T extends Prisma.FloorDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.FloorDefaultArgs<ExtArgs>>): Prisma.Prisma__FloorClient<runtime.Types.Result.GetResult<Prisma.$FloorPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   beds<T extends Prisma.Room$bedsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Room$bedsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BedPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   allocation<T extends Prisma.Room$allocationArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Room$allocationArgs<ExtArgs>>): Prisma.Prisma__RoomAllocationClient<runtime.Types.Result.GetResult<Prisma.$RoomAllocationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  mapObjects<T extends Prisma.Room$mapObjectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Room$mapObjectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FloorMapObjectPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1743,6 +1868,30 @@ export type Room$allocationArgs<ExtArgs extends runtime.Types.Extensions.Interna
    */
   include?: Prisma.RoomAllocationInclude<ExtArgs> | null
   where?: Prisma.RoomAllocationWhereInput
+}
+
+/**
+ * Room.mapObjects
+ */
+export type Room$mapObjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the FloorMapObject
+   */
+  select?: Prisma.FloorMapObjectSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the FloorMapObject
+   */
+  omit?: Prisma.FloorMapObjectOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FloorMapObjectInclude<ExtArgs> | null
+  where?: Prisma.FloorMapObjectWhereInput
+  orderBy?: Prisma.FloorMapObjectOrderByWithRelationInput | Prisma.FloorMapObjectOrderByWithRelationInput[]
+  cursor?: Prisma.FloorMapObjectWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.FloorMapObjectScalarFieldEnum | Prisma.FloorMapObjectScalarFieldEnum[]
 }
 
 /**

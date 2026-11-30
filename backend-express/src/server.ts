@@ -24,6 +24,7 @@ import emailLogRouter from "./routes/email-log.route";
 import feedbackRouter from "./routes/feedback.route";
 import complaintRouter from "./routes/complaints.route";
 import ratingRouter from "./routes/rating.route";
+import floorMapRouter from "./routes/floor-map.route";
 
 
 const app = express();
@@ -60,6 +61,7 @@ app.use("/api/email-log", emailLogRouter);
 app.use("/api/feedback", feedbackRouter);
 app.use("/api/complaint", complaintRouter);
 app.use("/api/rating", ratingRouter);
+app.use("/api/floors", floorMapRouter);
 
 
 

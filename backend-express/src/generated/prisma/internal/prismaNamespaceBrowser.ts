@@ -72,6 +72,8 @@ export const ModelName = {
   BookingRating: 'BookingRating',
   FeedbackToken: 'FeedbackToken',
   BookingChangeRequest: 'BookingChangeRequest',
+  FloorMap: 'FloorMap',
+  FloorMapObject: 'FloorMapObject',
   Notification: 'Notification',
   AuditLog: 'AuditLog',
   EmailLog: 'EmailLog',
@@ -380,6 +382,40 @@ export const BookingChangeRequestScalarFieldEnum = {
 } as const
 
 export type BookingChangeRequestScalarFieldEnum = (typeof BookingChangeRequestScalarFieldEnum)[keyof typeof BookingChangeRequestScalarFieldEnum]
+
+
+export const FloorMapScalarFieldEnum = {
+  id: 'id',
+  floorId: 'floorId',
+  width: 'width',
+  height: 'height',
+  backgroundImage: 'backgroundImage',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type FloorMapScalarFieldEnum = (typeof FloorMapScalarFieldEnum)[keyof typeof FloorMapScalarFieldEnum]
+
+
+export const FloorMapObjectScalarFieldEnum = {
+  id: 'id',
+  floorMapId: 'floorMapId',
+  type: 'type',
+  roomId: 'roomId',
+  bedId: 'bedId',
+  x: 'x',
+  y: 'y',
+  width: 'width',
+  height: 'height',
+  rotation: 'rotation',
+  zIndex: 'zIndex',
+  label: 'label',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type FloorMapObjectScalarFieldEnum = (typeof FloorMapObjectScalarFieldEnum)[keyof typeof FloorMapObjectScalarFieldEnum]
 
 
 export const NotificationScalarFieldEnum = {

@@ -164,6 +164,7 @@ export async function listRooms(req: AuthRequest, res: Response) {
             },
           },
           beds: true,
+          allocation: true,
           _count: { select: { beds: true } },
         },
         orderBy: orderBy ?? [{ name: "asc" }],
@@ -207,6 +208,7 @@ export async function getRoom(req: AuthRequest, res: Response) {
           },
         },
         beds: true,
+        allocation: true,
       },
     });
 
