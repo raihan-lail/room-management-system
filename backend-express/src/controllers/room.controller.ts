@@ -25,6 +25,7 @@ import {
 } from "../helpers/room.helper.js";
 
 const ROOM_SORT_KEYS = new Set(["name", "location"]);
+const ROOM_TYPES = new Set(["Standard", "VIP"]);
 
 function getRoomOrderBy(
   sortBy: string,
@@ -230,6 +231,7 @@ export async function createRoom(req: AuthRequest, res: Response) {
     const {
       floorId,
       name,
+      type,
       description,
       row,
       isBookable,
@@ -243,6 +245,15 @@ export async function createRoom(req: AuthRequest, res: Response) {
     ) {
       return res.status(400).json({
         message: "floorId and name are required",
+      });
+    }
+
+    if (
+      type !== undefined &&
+      (typeof type !== "string" || !ROOM_TYPES.has(type))
+    ) {
+      return res.status(400).json({
+        message: "type must be Standard or VIP",
       });
     }
 
@@ -314,6 +325,7 @@ export async function createRoom(req: AuthRequest, res: Response) {
         data: {
           floorId,
           name: name.trim(),
+          type: type ?? "Standard",
           description:
             typeof description === "string"
               ? description.trim() || null
@@ -364,7 +376,7 @@ export async function updateRoom(req: AuthRequest, res: Response) {
     if (!actor) return;
 
     const id = req.params.id as string;
-    const { floorId, name, description, row, isBookable } = req.body;
+    const { floorId, name, type, description, row, isBookable } = req.body;
 
     const existing = await prisma.room.findFirst({
       where: {
@@ -406,12 +418,21 @@ export async function updateRoom(req: AuthRequest, res: Response) {
     const data: {
       floorId?: string;
       name?: string;
+      type?: string;
       description?: string | null;
       row?: string | null;
       isBookable?: boolean;
     } = {};
 
     if (floorId !== undefined) data.floorId = floorId;
+
+    if (type !== undefined) {
+      if (typeof type !== "string" || !ROOM_TYPES.has(type)) {
+        return res.status(400).json({ message: "Invalid room type" });
+      }
+
+      data.type = type;
+    }
 
     if (name !== undefined) {
       if (typeof name !== "string" || !name.trim()) {
@@ -667,6 +688,7 @@ export async function importRoomsFromExcel(
       const floorNumber = parseInteger(raw.floornumber);
       const roomName = textValue(raw.roomname);
       const description = textValue(raw.description) || null;
+      const type = textValue(raw.type);
       const roomRow = textValue(raw.row) || null;
       const isBookable = parseBoolean(raw.isbookable);
       const numberOfBeds = parseInteger(raw.numberofbeds);
@@ -766,6 +788,7 @@ export async function importRoomsFromExcel(
         roomName,
         description,
         row: roomRow,
+        type: type,
         isBookable: isBookable!,
         numberOfBeds: numberOfBeds!,
         bedNames,
@@ -884,6 +907,7 @@ export async function importRoomsFromExcel(
               description: row.description,
               row: row.row,
               isBookable: row.isBookable,
+              type: row.type,
               beds: {
                 create: Array.from(
                   { length: row.numberOfBeds },
