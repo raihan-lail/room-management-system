@@ -1572,7 +1572,7 @@ export default function CalendarView() {
 
           <div
             className="calendar-room-header"
-            title={`${activeLocationName} Â· ${activeFloorName}`}
+            title={`${activeLocationName} · ${activeFloorName}`}
           >
             <span>{activeLocationName}</span>
             <small>{activeFloorName}</small>
@@ -1643,14 +1643,14 @@ export default function CalendarView() {
                     booking.bedId === bed.id
                 );
 
-              const groupName = `${bed.room?.floor?.location?.name ?? "Unassigned location"} Â· ${bed.room?.floor?.name ?? "Unassigned floor"}`;
+              const groupName = `${bed.room?.floor?.location?.name ?? "Unassigned location"} · ${bed.room?.floor?.name ?? "Unassigned floor"}`;
               const allocation = bed.room?.allocation;
               const allocationDetails = allocation
-                ? [allocation.purpose, allocation.description, allocation.notes].filter(Boolean).join(" Â· ")
+                ? [allocation.purpose, allocation.description, allocation.notes].filter(Boolean).join(" · ")
                 : "";
               const previousBed = activeBeds[bedIndex - 1];
               const previousGroupName = previousBed
-                ? `${previousBed.room?.floor?.location?.name ?? "Unassigned location"} Â· ${previousBed.room?.floor?.name ?? "Unassigned floor"}`
+                ? `${previousBed.room?.floor?.location?.name ?? "Unassigned location"} · ${previousBed.room?.floor?.name ?? "Unassigned floor"}`
                 : null;
               return (
                 <Fragment key={bed.id}>
