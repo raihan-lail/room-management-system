@@ -303,6 +303,7 @@ export default function RoomManagement() {
       const payload = {
         floorId: values.floorId,
         name: values.name?.trim(),
+        type: values.type,
         description: values.description ?? null,
         row: values.row ?? null,
         isBookable: values.isBookable === "Yes",
@@ -338,6 +339,7 @@ export default function RoomManagement() {
       const payload = {
         ...(values.floorId ? { floorId: values.floorId } : {}),
         name: values.name?.trim(),
+        type: values.type,
         description: values.description ?? null,
         row: values.row ?? null,
         isBookable: values.isBookable === "Yes",

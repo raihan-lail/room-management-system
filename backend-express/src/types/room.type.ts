@@ -6,6 +6,7 @@ type ImportRow = {
   description: string | null;
   row: string | null;
   isBookable: boolean;
+  type: string;
   numberOfBeds: number;
   bedNames: string[];
   excelRow: number;
