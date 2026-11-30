@@ -160,6 +160,7 @@ model Floor {
 
   location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
   rooms    Room[]
+  floorMap FloorMap?
 
   @@unique([locationId, floorNumber])
   @@index([locationId])
@@ -179,6 +180,7 @@ model Room {
   floor Floor @relation(fields: [floorId], references: [id], onDelete: Restrict)
   beds Bed[]
   allocation RoomAllocation?
+  mapObjects FloorMapObject[]
 
   @@unique([floorId, name])
   @@index([floorId])
@@ -202,6 +204,7 @@ model Bed {
   room     Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
 
   bookings Booking[]
+  mapObjects FloorMapObject[]
 
   @@unique([roomId, name])
   @@index([roomId])
@@ -480,6 +483,60 @@ model BookingChangeRequest {
   @@index([bookingId, status])
   @@index([status, createdAt])
   @@index([requestedById, createdAt])
+}
+
+enum MapObjectType {
+  ROOM
+  BED
+  WALL
+  DOOR
+  STAIR
+  ELEVATOR
+  LABEL
+}
+
+model FloorMap {
+  id              String   @id @default(cuid())
+  floorId         String   @unique
+  width           Float    @default(1200)
+  height          Float    @default(800)
+  backgroundImage String?
+  version         Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  floor   Floor            @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  objects FloorMapObject[]
+}
+
+model FloorMapObject {
+  id         String        @id @default(cuid())
+  floorMapId String
+  type       MapObjectType
+
+  roomId     String?
+  bedId      String?
+
+  x          Float
+  y          Float
+  width      Float
+  height     Float
+  rotation   Float         @default(0)
+  zIndex     Int           @default(0)
+  label      String?
+
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  floorMap   FloorMap @relation(fields: [floorMapId], references: [id], onDelete: Cascade)
+
+  room       Room? @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  bed        Bed? @relation(fields: [bedId], references: [id], onDelete: Cascade)
+
+  @@index([floorMapId])
+  @@index([roomId])
+  @@index([bedId])
 }
 
 

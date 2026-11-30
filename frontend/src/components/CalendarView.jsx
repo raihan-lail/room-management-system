@@ -1,6 +1,5 @@
 import {
   Fragment,
-  forwardRef,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -13,7 +12,9 @@ import useAuth from "../contexts/useAuth";
 import apiRequest from "../api/client";
 import BookingCreateModal from "./modals/BookingCreateModal";
 import BookingImportModal from "./modals/BookingImportModal";
+import BookingTooltip from "./BookingTooltip";
 import FlexibleButton from "./FlexibleButtons";
+import { getTooltipPosition } from "../utils/tooltip";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
@@ -22,12 +23,6 @@ const DAY_WIDTH = 34;
 const DRAG_EDGE = 80;
 
 const SCROLL_SPEED = 14;
-
-const TOOLTIP_WIDTH = 264;
-
-const TOOLTIP_GAP = 10;
-
-const TOOLTIP_MARGIN = 8;
 
 const BLOCKED_FLASH_MS = 400;
 
@@ -158,20 +153,6 @@ function formatVisibleDate(date) {
     year: "numeric",
     timeZone: "UTC",
   });
-}
-
-function daysUntil(dateString) {
-  const target = parseDate(dateString);
-  if (!target) return null;
-  const now = new Date();
-  const current = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-  return Math.ceil((target.getTime() - current.getTime()) / MS_PER_DAY);
-}
-
-function countdownLabel(label, dateString) {
-  const days = daysUntil(dateString);
-  if (days === null) return null;
-  return `${label}: ${days} ${days === 1 ? "day" : "days"}`;
 }
 
 function bookingOverlaps(
@@ -835,61 +816,12 @@ export default function CalendarView() {
 
     if (!node || !anchor) return;
 
-    const box = node.getBoundingClientRect();
-    const anchorBox = anchor.getBoundingClientRect();
-
-    const width = box.width || TOOLTIP_WIDTH;
-    const height = box.height;
-
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-
-    const roomAbove =
-      anchorBox.top - TOOLTIP_GAP - height;
-
-    const placement =
-      roomAbove >= TOOLTIP_MARGIN ? "top" : "bottom";
-
-    const top = Math.min(
-      Math.max(
-        placement === "top"
-          ? roomAbove
-          : anchorBox.bottom + TOOLTIP_GAP,
-        TOOLTIP_MARGIN
+    setTooltipPosition(
+      getTooltipPosition(
+        anchor.getBoundingClientRect(),
+        node.getBoundingClientRect(),
       ),
-      Math.max(
-        TOOLTIP_MARGIN,
-        viewportHeight - height - TOOLTIP_MARGIN
-      )
     );
-
-    const centered =
-      anchorBox.left +
-      anchorBox.width / 2 -
-      width / 2;
-
-    const left = Math.min(
-      Math.max(centered, TOOLTIP_MARGIN),
-      Math.max(
-        TOOLTIP_MARGIN,
-        viewportWidth - width - TOOLTIP_MARGIN
-      )
-    );
-
-    const arrowCenter =
-      anchorBox.left + anchorBox.width / 2 - left;
-
-    const arrowLeft = Math.min(
-      Math.max(arrowCenter, 16),
-      Math.max(16, width - 16)
-    );
-
-    setTooltipPosition({
-      left,
-      top,
-      placement,
-      arrowLeft,
-    });
   }, []);
 
   useLayoutEffect(() => {
@@ -1640,7 +1572,7 @@ export default function CalendarView() {
 
           <div
             className="calendar-room-header"
-            title={`${activeLocationName} · ${activeFloorName}`}
+            title={`${activeLocationName} Â· ${activeFloorName}`}
           >
             <span>{activeLocationName}</span>
             <small>{activeFloorName}</small>
@@ -1711,14 +1643,14 @@ export default function CalendarView() {
                     booking.bedId === bed.id
                 );
 
-              const groupName = `${bed.room?.floor?.location?.name ?? "Unassigned location"} · ${bed.room?.floor?.name ?? "Unassigned floor"}`;
+              const groupName = `${bed.room?.floor?.location?.name ?? "Unassigned location"} Â· ${bed.room?.floor?.name ?? "Unassigned floor"}`;
               const allocation = bed.room?.allocation;
               const allocationDetails = allocation
-                ? [allocation.purpose, allocation.description, allocation.notes].filter(Boolean).join(" · ")
+                ? [allocation.purpose, allocation.description, allocation.notes].filter(Boolean).join(" Â· ")
                 : "";
               const previousBed = activeBeds[bedIndex - 1];
               const previousGroupName = previousBed
-                ? `${previousBed.room?.floor?.location?.name ?? "Unassigned location"} · ${previousBed.room?.floor?.name ?? "Unassigned floor"}`
+                ? `${previousBed.room?.floor?.location?.name ?? "Unassigned location"} Â· ${previousBed.room?.floor?.name ?? "Unassigned floor"}`
                 : null;
               return (
                 <Fragment key={bed.id}>
@@ -1950,155 +1882,3 @@ export default function CalendarView() {
     </div>
   );
 }
-
-
-
-const BookingTooltip = forwardRef(
-  function BookingTooltip(
-    { booking, position },
-    ref
-  ) {
-    if (!booking) {
-      return null;
-    }
-
-    const statusClass =
-      normalizeStatus(booking?.status);
-    const countdown = statusClass === "confirmed"
-      ? countdownLabel("Arriving in", booking?.started_at)
-      : statusClass === "in_house"
-        ? countdownLabel("Leaving in", booking?.ended_at)
-        : null;
-
-    /*
-     * The node mounts before it is measured, so it
-     * stays hidden until a position is resolved.
-     */
-    const style = {
-      left: position
-        ? `${position.left}px`
-        : "0px",
-      top: position
-        ? `${position.top}px`
-        : "0px",
-      "--tooltip-arrow-left": position
-        ? `${position.arrowLeft}px`
-        : "50%",
-    };
-
-    return (
-      <div
-        ref={ref}
-        className={`booking-tooltip booking-tooltip--${
-          position?.placement || "top"
-        }${position ? " is-ready" : ""}`}
-        style={style}
-        role="tooltip"
-      >
-
-        <div className="booking-tooltip__header">
-
-          <strong>
-            {booking?.guest?.name ||
-              "Guest"}
-          </strong>
-
-          <span
-            className={`tooltip-status tooltip-status--${statusClass}`}
-          >
-            {statusLabel(booking?.status)}
-          </span>
-
-        </div>
-
-        <div className="booking-tooltip__divider" />
-        {countdown && (
-          <div className="booking-tooltip__row">
-            <span>{countdown.slice(0, countdown.indexOf(":"))}</span>
-            <strong>{countdown.slice(countdown.indexOf(":") + 2)}</strong>
-          </div>
-        )}
-        <div className="booking-tooltip__row">
-          <span>Booking ID</span>
-          <strong>{booking?.bookingNumber} </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Room</span>
-          <strong>{booking?.room} / {booking?.bed?.name}</strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Gender</span>
-          <strong>
-            {booking?.guest?.gender}
-          </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Country</span>
-          <strong>
-            {booking?.guest?.country}
-          </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Department</span>
-          <strong>
-            {booking?.guest?.dept}
-          </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Meal</span>
-          <strong>
-            {booking?.guest?.meal_type}
-          </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Booked At</span>
-          <strong>
-            {booking?.booked_at}
-          </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Start</span>
-          <strong>
-            {booking?.started_at}
-          </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>End</span>
-          <strong>
-            {booking?.ended_at}
-          </strong>
-        </div>
-
-        <div className="booking-tooltip__row">
-          <span>Duration</span>
-          <strong>
-            {dayCount(booking?.started_at, booking?.ended_at)} days
-          </strong>
-        </div>
-
-        {booking?.notes && (
-          <>
-            <div className="booking-tooltip__divider" />
-
-            <div className="booking-tooltip__notes">
-              <span>Notes</span>
-
-              <p>
-                {booking.notes}
-              </p>
-            </div>
-          </>
-        )}
-
-      </div>
-    );
-  }
-);

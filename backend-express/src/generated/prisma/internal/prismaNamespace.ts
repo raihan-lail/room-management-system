@@ -418,6 +418,8 @@ export const ModelName = {
   BookingRating: 'BookingRating',
   FeedbackToken: 'FeedbackToken',
   BookingChangeRequest: 'BookingChangeRequest',
+  FloorMap: 'FloorMap',
+  FloorMapObject: 'FloorMapObject',
   Notification: 'Notification',
   AuditLog: 'AuditLog',
   EmailLog: 'EmailLog',
@@ -437,7 +439,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "site" | "employee" | "role" | "permission" | "employeeRole" | "rolePermission" | "employeePermission" | "location" | "floor" | "room" | "bed" | "roomAllocation" | "resident" | "booking" | "homeLeave" | "bookingEvent" | "complaint" | "bookingRating" | "feedbackToken" | "bookingChangeRequest" | "notification" | "auditLog" | "emailLog" | "systemSetting"
+    modelProps: "user" | "site" | "employee" | "role" | "permission" | "employeeRole" | "rolePermission" | "employeePermission" | "location" | "floor" | "room" | "bed" | "roomAllocation" | "resident" | "booking" | "homeLeave" | "bookingEvent" | "complaint" | "bookingRating" | "feedbackToken" | "bookingChangeRequest" | "floorMap" | "floorMapObject" | "notification" | "auditLog" | "emailLog" | "systemSetting"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1995,6 +1997,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    FloorMap: {
+      payload: Prisma.$FloorMapPayload<ExtArgs>
+      fields: Prisma.FloorMapFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.FloorMapFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.FloorMapFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>
+        }
+        findFirst: {
+          args: Prisma.FloorMapFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.FloorMapFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>
+        }
+        findMany: {
+          args: Prisma.FloorMapFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>[]
+        }
+        create: {
+          args: Prisma.FloorMapCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>
+        }
+        createMany: {
+          args: Prisma.FloorMapCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.FloorMapCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>[]
+        }
+        delete: {
+          args: Prisma.FloorMapDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>
+        }
+        update: {
+          args: Prisma.FloorMapUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>
+        }
+        deleteMany: {
+          args: Prisma.FloorMapDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.FloorMapUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.FloorMapUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>[]
+        }
+        upsert: {
+          args: Prisma.FloorMapUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapPayload>
+        }
+        aggregate: {
+          args: Prisma.FloorMapAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateFloorMap>
+        }
+        groupBy: {
+          args: Prisma.FloorMapGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FloorMapGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.FloorMapCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FloorMapCountAggregateOutputType> | number
+        }
+      }
+    }
+    FloorMapObject: {
+      payload: Prisma.$FloorMapObjectPayload<ExtArgs>
+      fields: Prisma.FloorMapObjectFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.FloorMapObjectFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.FloorMapObjectFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>
+        }
+        findFirst: {
+          args: Prisma.FloorMapObjectFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.FloorMapObjectFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>
+        }
+        findMany: {
+          args: Prisma.FloorMapObjectFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>[]
+        }
+        create: {
+          args: Prisma.FloorMapObjectCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>
+        }
+        createMany: {
+          args: Prisma.FloorMapObjectCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.FloorMapObjectCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>[]
+        }
+        delete: {
+          args: Prisma.FloorMapObjectDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>
+        }
+        update: {
+          args: Prisma.FloorMapObjectUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>
+        }
+        deleteMany: {
+          args: Prisma.FloorMapObjectDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.FloorMapObjectUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.FloorMapObjectUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>[]
+        }
+        upsert: {
+          args: Prisma.FloorMapObjectUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FloorMapObjectPayload>
+        }
+        aggregate: {
+          args: Prisma.FloorMapObjectAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateFloorMapObject>
+        }
+        groupBy: {
+          args: Prisma.FloorMapObjectGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FloorMapObjectGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.FloorMapObjectCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FloorMapObjectCountAggregateOutputType> | number
+        }
+      }
+    }
     Notification: {
       payload: Prisma.$NotificationPayload<ExtArgs>
       fields: Prisma.NotificationFieldRefs
@@ -2618,6 +2768,40 @@ export const BookingChangeRequestScalarFieldEnum = {
 export type BookingChangeRequestScalarFieldEnum = (typeof BookingChangeRequestScalarFieldEnum)[keyof typeof BookingChangeRequestScalarFieldEnum]
 
 
+export const FloorMapScalarFieldEnum = {
+  id: 'id',
+  floorId: 'floorId',
+  width: 'width',
+  height: 'height',
+  backgroundImage: 'backgroundImage',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type FloorMapScalarFieldEnum = (typeof FloorMapScalarFieldEnum)[keyof typeof FloorMapScalarFieldEnum]
+
+
+export const FloorMapObjectScalarFieldEnum = {
+  id: 'id',
+  floorMapId: 'floorMapId',
+  type: 'type',
+  roomId: 'roomId',
+  bedId: 'bedId',
+  x: 'x',
+  y: 'y',
+  width: 'width',
+  height: 'height',
+  rotation: 'rotation',
+  zIndex: 'zIndex',
+  label: 'label',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type FloorMapObjectScalarFieldEnum = (typeof FloorMapObjectScalarFieldEnum)[keyof typeof FloorMapObjectScalarFieldEnum]
+
+
 export const NotificationScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -2925,20 +3109,6 @@ export type ListEnumBookingChangeStatusFieldRefInput<$PrismaModel> = FieldRefInp
 
 
 /**
- * Reference to a field of type 'EmailStatus'
- */
-export type EnumEmailStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EmailStatus'>
-    
-
-
-/**
- * Reference to a field of type 'EmailStatus[]'
- */
-export type ListEnumEmailStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EmailStatus[]'>
-    
-
-
-/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -2949,6 +3119,34 @@ export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, '
  * Reference to a field of type 'Float[]'
  */
 export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+    
+
+
+/**
+ * Reference to a field of type 'MapObjectType'
+ */
+export type EnumMapObjectTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MapObjectType'>
+    
+
+
+/**
+ * Reference to a field of type 'MapObjectType[]'
+ */
+export type ListEnumMapObjectTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MapObjectType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'EmailStatus'
+ */
+export type EnumEmailStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EmailStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'EmailStatus[]'
+ */
+export type ListEnumEmailStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EmailStatus[]'>
     
 
 /**
@@ -3123,6 +3321,8 @@ export type GlobalOmitConfig = {
   bookingRating?: Prisma.BookingRatingOmit
   feedbackToken?: Prisma.FeedbackTokenOmit
   bookingChangeRequest?: Prisma.BookingChangeRequestOmit
+  floorMap?: Prisma.FloorMapOmit
+  floorMapObject?: Prisma.FloorMapObjectOmit
   notification?: Prisma.NotificationOmit
   auditLog?: Prisma.AuditLogOmit
   emailLog?: Prisma.EmailLogOmit

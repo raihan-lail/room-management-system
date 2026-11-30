@@ -99,6 +99,19 @@ export const BookingChangeStatus = {
 export type BookingChangeStatus = (typeof BookingChangeStatus)[keyof typeof BookingChangeStatus]
 
 
+export const MapObjectType = {
+  ROOM: 'ROOM',
+  BED: 'BED',
+  WALL: 'WALL',
+  DOOR: 'DOOR',
+  STAIR: 'STAIR',
+  ELEVATOR: 'ELEVATOR',
+  LABEL: 'LABEL'
+} as const
+
+export type MapObjectType = (typeof MapObjectType)[keyof typeof MapObjectType]
+
+
 export const EmailStatus = {
   PENDING: 'PENDING',
   SENT: 'SENT',
