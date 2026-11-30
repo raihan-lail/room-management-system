@@ -123,6 +123,16 @@ export type FeedbackToken = Prisma.FeedbackTokenModel
  */
 export type BookingChangeRequest = Prisma.BookingChangeRequestModel
 /**
+ * Model FloorMap
+ * 
+ */
+export type FloorMap = Prisma.FloorMapModel
+/**
+ * Model FloorMapObject
+ * 
+ */
+export type FloorMapObject = Prisma.FloorMapObjectModel
+/**
  * Model Notification
  * 
  */

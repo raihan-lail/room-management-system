@@ -208,6 +208,7 @@ export type BedWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"Bed"> | Date | string
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   bookings?: Prisma.BookingListRelationFilter
+  mapObjects?: Prisma.FloorMapObjectListRelationFilter
 }
 
 export type BedOrderByWithRelationInput = {
@@ -221,6 +222,7 @@ export type BedOrderByWithRelationInput = {
   updatedAt?: Prisma.SortOrder
   room?: Prisma.RoomOrderByWithRelationInput
   bookings?: Prisma.BookingOrderByRelationAggregateInput
+  mapObjects?: Prisma.FloorMapObjectOrderByRelationAggregateInput
 }
 
 export type BedWhereUniqueInput = Prisma.AtLeast<{
@@ -238,6 +240,7 @@ export type BedWhereUniqueInput = Prisma.AtLeast<{
   updatedAt?: Prisma.DateTimeFilter<"Bed"> | Date | string
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   bookings?: Prisma.BookingListRelationFilter
+  mapObjects?: Prisma.FloorMapObjectListRelationFilter
 }, "id" | "roomId_name">
 
 export type BedOrderByWithAggregationInput = {
@@ -278,6 +281,7 @@ export type BedCreateInput = {
   updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutBedsInput
   bookings?: Prisma.BookingCreateNestedManyWithoutBedInput
+  mapObjects?: Prisma.FloorMapObjectCreateNestedManyWithoutBedInput
 }
 
 export type BedUncheckedCreateInput = {
@@ -290,6 +294,7 @@ export type BedUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutBedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedCreateNestedManyWithoutBedInput
 }
 
 export type BedUpdateInput = {
@@ -302,6 +307,7 @@ export type BedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutBedsNestedInput
   bookings?: Prisma.BookingUpdateManyWithoutBedNestedInput
+  mapObjects?: Prisma.FloorMapObjectUpdateManyWithoutBedNestedInput
 }
 
 export type BedUncheckedUpdateInput = {
@@ -314,6 +320,7 @@ export type BedUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingUncheckedUpdateManyWithoutBedNestedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedUpdateManyWithoutBedNestedInput
 }
 
 export type BedCreateManyInput = {
@@ -401,6 +408,11 @@ export type BedScalarRelationFilter = {
   isNot?: Prisma.BedWhereInput
 }
 
+export type BedNullableScalarRelationFilter = {
+  is?: Prisma.BedWhereInput | null
+  isNot?: Prisma.BedWhereInput | null
+}
+
 export type BedCreateNestedManyWithoutRoomInput = {
   create?: Prisma.XOR<Prisma.BedCreateWithoutRoomInput, Prisma.BedUncheckedCreateWithoutRoomInput> | Prisma.BedCreateWithoutRoomInput[] | Prisma.BedUncheckedCreateWithoutRoomInput[]
   connectOrCreate?: Prisma.BedCreateOrConnectWithoutRoomInput | Prisma.BedCreateOrConnectWithoutRoomInput[]
@@ -461,6 +473,22 @@ export type BedUpdateOneRequiredWithoutBookingsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.BedUpdateToOneWithWhereWithoutBookingsInput, Prisma.BedUpdateWithoutBookingsInput>, Prisma.BedUncheckedUpdateWithoutBookingsInput>
 }
 
+export type BedCreateNestedOneWithoutMapObjectsInput = {
+  create?: Prisma.XOR<Prisma.BedCreateWithoutMapObjectsInput, Prisma.BedUncheckedCreateWithoutMapObjectsInput>
+  connectOrCreate?: Prisma.BedCreateOrConnectWithoutMapObjectsInput
+  connect?: Prisma.BedWhereUniqueInput
+}
+
+export type BedUpdateOneWithoutMapObjectsNestedInput = {
+  create?: Prisma.XOR<Prisma.BedCreateWithoutMapObjectsInput, Prisma.BedUncheckedCreateWithoutMapObjectsInput>
+  connectOrCreate?: Prisma.BedCreateOrConnectWithoutMapObjectsInput
+  upsert?: Prisma.BedUpsertWithoutMapObjectsInput
+  disconnect?: Prisma.BedWhereInput | boolean
+  delete?: Prisma.BedWhereInput | boolean
+  connect?: Prisma.BedWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.BedUpdateToOneWithWhereWithoutMapObjectsInput, Prisma.BedUpdateWithoutMapObjectsInput>, Prisma.BedUncheckedUpdateWithoutMapObjectsInput>
+}
+
 export type BedCreateWithoutRoomInput = {
   id?: string
   name: string
@@ -470,6 +498,7 @@ export type BedCreateWithoutRoomInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   bookings?: Prisma.BookingCreateNestedManyWithoutBedInput
+  mapObjects?: Prisma.FloorMapObjectCreateNestedManyWithoutBedInput
 }
 
 export type BedUncheckedCreateWithoutRoomInput = {
@@ -481,6 +510,7 @@ export type BedUncheckedCreateWithoutRoomInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutBedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedCreateNestedManyWithoutBedInput
 }
 
 export type BedCreateOrConnectWithoutRoomInput = {
@@ -532,6 +562,7 @@ export type BedCreateWithoutBookingsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutBedsInput
+  mapObjects?: Prisma.FloorMapObjectCreateNestedManyWithoutBedInput
 }
 
 export type BedUncheckedCreateWithoutBookingsInput = {
@@ -543,6 +574,7 @@ export type BedUncheckedCreateWithoutBookingsInput = {
   isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  mapObjects?: Prisma.FloorMapObjectUncheckedCreateNestedManyWithoutBedInput
 }
 
 export type BedCreateOrConnectWithoutBookingsInput = {
@@ -570,6 +602,7 @@ export type BedUpdateWithoutBookingsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutBedsNestedInput
+  mapObjects?: Prisma.FloorMapObjectUpdateManyWithoutBedNestedInput
 }
 
 export type BedUncheckedUpdateWithoutBookingsInput = {
@@ -581,6 +614,71 @@ export type BedUncheckedUpdateWithoutBookingsInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  mapObjects?: Prisma.FloorMapObjectUncheckedUpdateManyWithoutBedNestedInput
+}
+
+export type BedCreateWithoutMapObjectsInput = {
+  id?: string
+  name: string
+  description?: string | null
+  status?: $Enums.BedStatus
+  isActive?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  room: Prisma.RoomCreateNestedOneWithoutBedsInput
+  bookings?: Prisma.BookingCreateNestedManyWithoutBedInput
+}
+
+export type BedUncheckedCreateWithoutMapObjectsInput = {
+  id?: string
+  roomId: string
+  name: string
+  description?: string | null
+  status?: $Enums.BedStatus
+  isActive?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutBedInput
+}
+
+export type BedCreateOrConnectWithoutMapObjectsInput = {
+  where: Prisma.BedWhereUniqueInput
+  create: Prisma.XOR<Prisma.BedCreateWithoutMapObjectsInput, Prisma.BedUncheckedCreateWithoutMapObjectsInput>
+}
+
+export type BedUpsertWithoutMapObjectsInput = {
+  update: Prisma.XOR<Prisma.BedUpdateWithoutMapObjectsInput, Prisma.BedUncheckedUpdateWithoutMapObjectsInput>
+  create: Prisma.XOR<Prisma.BedCreateWithoutMapObjectsInput, Prisma.BedUncheckedCreateWithoutMapObjectsInput>
+  where?: Prisma.BedWhereInput
+}
+
+export type BedUpdateToOneWithWhereWithoutMapObjectsInput = {
+  where?: Prisma.BedWhereInput
+  data: Prisma.XOR<Prisma.BedUpdateWithoutMapObjectsInput, Prisma.BedUncheckedUpdateWithoutMapObjectsInput>
+}
+
+export type BedUpdateWithoutMapObjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumBedStatusFieldUpdateOperationsInput | $Enums.BedStatus
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  room?: Prisma.RoomUpdateOneRequiredWithoutBedsNestedInput
+  bookings?: Prisma.BookingUpdateManyWithoutBedNestedInput
+}
+
+export type BedUncheckedUpdateWithoutMapObjectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  roomId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumBedStatusFieldUpdateOperationsInput | $Enums.BedStatus
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bookings?: Prisma.BookingUncheckedUpdateManyWithoutBedNestedInput
 }
 
 export type BedCreateManyRoomInput = {
@@ -602,6 +700,7 @@ export type BedUpdateWithoutRoomInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingUpdateManyWithoutBedNestedInput
+  mapObjects?: Prisma.FloorMapObjectUpdateManyWithoutBedNestedInput
 }
 
 export type BedUncheckedUpdateWithoutRoomInput = {
@@ -613,6 +712,7 @@ export type BedUncheckedUpdateWithoutRoomInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingUncheckedUpdateManyWithoutBedNestedInput
+  mapObjects?: Prisma.FloorMapObjectUncheckedUpdateManyWithoutBedNestedInput
 }
 
 export type BedUncheckedUpdateManyWithoutRoomInput = {
@@ -632,10 +732,12 @@ export type BedUncheckedUpdateManyWithoutRoomInput = {
 
 export type BedCountOutputType = {
   bookings: number
+  mapObjects: number
 }
 
 export type BedCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookings?: boolean | BedCountOutputTypeCountBookingsArgs
+  mapObjects?: boolean | BedCountOutputTypeCountMapObjectsArgs
 }
 
 /**
@@ -655,6 +757,13 @@ export type BedCountOutputTypeCountBookingsArgs<ExtArgs extends runtime.Types.Ex
   where?: Prisma.BookingWhereInput
 }
 
+/**
+ * BedCountOutputType without action
+ */
+export type BedCountOutputTypeCountMapObjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.FloorMapObjectWhereInput
+}
+
 
 export type BedSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -667,6 +776,7 @@ export type BedSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = ru
   updatedAt?: boolean
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   bookings?: boolean | Prisma.Bed$bookingsArgs<ExtArgs>
+  mapObjects?: boolean | Prisma.Bed$mapObjectsArgs<ExtArgs>
   _count?: boolean | Prisma.BedCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bed"]>
 
@@ -709,6 +819,7 @@ export type BedOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
 export type BedInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   bookings?: boolean | Prisma.Bed$bookingsArgs<ExtArgs>
+  mapObjects?: boolean | Prisma.Bed$mapObjectsArgs<ExtArgs>
   _count?: boolean | Prisma.BedCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type BedIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -723,6 +834,7 @@ export type $BedPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   objects: {
     room: Prisma.$RoomPayload<ExtArgs>
     bookings: Prisma.$BookingPayload<ExtArgs>[]
+    mapObjects: Prisma.$FloorMapObjectPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1129,6 +1241,7 @@ export interface Prisma__BedClient<T, Null = never, ExtArgs extends runtime.Type
   readonly [Symbol.toStringTag]: "PrismaPromise"
   room<T extends Prisma.RoomDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.RoomDefaultArgs<ExtArgs>>): Prisma.Prisma__RoomClient<runtime.Types.Result.GetResult<Prisma.$RoomPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   bookings<T extends Prisma.Bed$bookingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Bed$bookingsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BookingPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  mapObjects<T extends Prisma.Bed$mapObjectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Bed$mapObjectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FloorMapObjectPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1588,6 +1701,30 @@ export type Bed$bookingsArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
   take?: number
   skip?: number
   distinct?: Prisma.BookingScalarFieldEnum | Prisma.BookingScalarFieldEnum[]
+}
+
+/**
+ * Bed.mapObjects
+ */
+export type Bed$mapObjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the FloorMapObject
+   */
+  select?: Prisma.FloorMapObjectSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the FloorMapObject
+   */
+  omit?: Prisma.FloorMapObjectOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FloorMapObjectInclude<ExtArgs> | null
+  where?: Prisma.FloorMapObjectWhereInput
+  orderBy?: Prisma.FloorMapObjectOrderByWithRelationInput | Prisma.FloorMapObjectOrderByWithRelationInput[]
+  cursor?: Prisma.FloorMapObjectWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.FloorMapObjectScalarFieldEnum | Prisma.FloorMapObjectScalarFieldEnum[]
 }
 
 /**

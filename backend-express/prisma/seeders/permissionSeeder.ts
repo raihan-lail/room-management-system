@@ -151,6 +151,10 @@ const permissions = [
     description: "access room map view",
   },
   {
+    name: "rooms.map.edit",
+    description: "edit room map ",
+  },
+  {
     name: "resident.view",
     description: "view residents page",
   },

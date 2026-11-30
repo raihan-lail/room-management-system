@@ -430,6 +430,50 @@ export type JsonWithAggregatesFilterBase<$PrismaModel = never> = {
   _max?: Prisma.NestedJsonFilter<$PrismaModel>
 }
 
+export type FloatFilter<$PrismaModel = never> = {
+  equals?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  in?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel>
+  notIn?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel>
+  lt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  lte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedFloatFilter<$PrismaModel> | number
+}
+
+export type FloatWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  in?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel>
+  notIn?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel>
+  lt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  lte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedFloatWithAggregatesFilter<$PrismaModel> | number
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatFilter<$PrismaModel>
+  _sum?: Prisma.NestedFloatFilter<$PrismaModel>
+  _min?: Prisma.NestedFloatFilter<$PrismaModel>
+  _max?: Prisma.NestedFloatFilter<$PrismaModel>
+}
+
+export type EnumMapObjectTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.MapObjectType | Prisma.EnumMapObjectTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMapObjectTypeFilter<$PrismaModel> | $Enums.MapObjectType
+}
+
+export type EnumMapObjectTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.MapObjectType | Prisma.EnumMapObjectTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMapObjectTypeWithAggregatesFilter<$PrismaModel> | $Enums.MapObjectType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumMapObjectTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumMapObjectTypeFilter<$PrismaModel>
+}
+
 export type EnumEmailStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.EmailStatus | Prisma.EnumEmailStatusFieldRefInput<$PrismaModel>
   in?: $Enums.EmailStatus[] | Prisma.ListEnumEmailStatusFieldRefInput<$PrismaModel>
@@ -820,6 +864,39 @@ export type NestedJsonFilterBase<$PrismaModel = never> = {
   gt?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel>
   gte?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel>
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
+}
+
+export type NestedFloatWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  in?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel>
+  notIn?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel>
+  lt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  lte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedFloatWithAggregatesFilter<$PrismaModel> | number
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatFilter<$PrismaModel>
+  _sum?: Prisma.NestedFloatFilter<$PrismaModel>
+  _min?: Prisma.NestedFloatFilter<$PrismaModel>
+  _max?: Prisma.NestedFloatFilter<$PrismaModel>
+}
+
+export type NestedEnumMapObjectTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.MapObjectType | Prisma.EnumMapObjectTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMapObjectTypeFilter<$PrismaModel> | $Enums.MapObjectType
+}
+
+export type NestedEnumMapObjectTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.MapObjectType | Prisma.EnumMapObjectTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.MapObjectType[] | Prisma.ListEnumMapObjectTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumMapObjectTypeWithAggregatesFilter<$PrismaModel> | $Enums.MapObjectType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumMapObjectTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumMapObjectTypeFilter<$PrismaModel>
 }
 
 export type NestedEnumEmailStatusFilter<$PrismaModel = never> = {
