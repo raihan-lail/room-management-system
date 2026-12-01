@@ -390,6 +390,9 @@
 .floor-map-swatch--booked { background: var(--status-confirmed-bg); }
 .floor-map-swatch--home_leave { background: var(--status-confirmed-bg); border-color: var(--status-home_leave-border); }
 .floor-map-swatch--allocated { background: var(--status-allocated-bg); border-style: dashed; display: flex; justify-content: center; align-items: center; border-color: var(--status-allocated-border); }
+.floor-map-swatch--standard { background: var(--status-in_house-fg); border-color: var(--brand-nav); }
+.floor-map-swatch--vip { background: var(--status-confirmed-bg); border-color: var(--brand-bold); }
+.floor-map-swatch--non-bookable { background: var(--status-checked_out-bg); border-color: var(--status-checked_out-border); }
 .floor-map-swatch--vacant { background: var(--status-in_house-fg); }
 .floor-map-swatch--other { background: var(--status-checked_out-bg); }
 .floor-map-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }

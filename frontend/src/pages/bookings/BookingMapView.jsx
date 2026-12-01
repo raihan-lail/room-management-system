@@ -588,6 +588,19 @@ export default function BookingMapView() {
       const isHomeLeave =
         object.type === "BED" &&
         String(bedStatus ?? "").toUpperCase() === "HOME_LEAVE";
+      const isVipRoom =
+        object.type === "ROOM" &&
+        String(room?.type ?? "Standard").toUpperCase() === "VIP";
+      const bedRoom =
+        bed?.room ??
+        rooms.find(
+          (item) =>
+            item.id === (bed?.roomId ?? object.roomId ?? parentRoom?.roomId),
+        ) ??
+        parentRoom?.room ??
+        null;
+      const isNonBookableBed =
+        object.type === "BED" && bedRoom?.isBookable === false;
       const offset = parentRoom
         ? rotatePoint(
             object.x - parentRoom.x,
@@ -611,11 +624,15 @@ export default function BookingMapView() {
         height: object.height,
         fill:
           object.type === "BED"
-            ? getBedStatusColor(bedStatus)
+            ? isNonBookableBed
+              ? themeColor("--status-checked_out-bg")
+              : getBedStatusColor(bedStatus)
             : allocation
               ? themeColor("--status-allocated-bg")
               : object.type === "ROOM"
-                ? themeColor("--status-in_house-fg")
+                ? isVipRoom
+                  ? themeColor("--status-confirmed-bg")
+                  : themeColor("--status-in_house-fg")
                 : object.type === "WALL"
                   ? themeColor("--status-unknown-fg")
                   : object.type === "DOOR"
@@ -623,14 +640,18 @@ export default function BookingMapView() {
                     : themeColor("--status-archived-bg"),
         stroke: isSelected
           ? themeColor("--brand-nav")
-          : isHomeLeave
-            ? themeColor("--status-home_leave-border")
-            : allocation
-              ? themeColor("--status-allocated-border")
-              : object.type === "ROOM"
-                ? themeColor("--brand-nav")
-                : themeColor("--status-checked_out-border"),
-        strokeWidth: isSelected ? 3 : 1.5,
+          : isNonBookableBed
+            ? themeColor("--status-checked_out-border")
+            : isHomeLeave
+              ? themeColor("--status-home_leave-border")
+              : allocation
+                ? themeColor("--status-allocated-border")
+                : object.type === "ROOM"
+                  ? isVipRoom
+                    ? themeColor("--brand-bold")
+                    : themeColor("--brand-nav")
+                  : themeColor("--status-checked_out-border"),
+        strokeWidth: isSelected ? 3 : isVipRoom ? 2 : 1.5,
         cornerRadius: object.type === "ROOM" ? 3 : 2,
         dash: allocation ? [8, 4] : undefined,
       });
@@ -686,7 +707,9 @@ export default function BookingMapView() {
               : object.type;
       const bedLabel =
         object.type === "BED"
-          ? `${label || "Bed"}${residentName ? `\n${residentName}` : ""}${bedStatus ? `\n${String(bedStatus).replaceAll("_", " ")}` : ""}`
+          ? isNonBookableBed
+            ? `${label || "Bed"}\nNON-BOOKABLE`
+            : `${label || "Bed"}${residentName ? `\n${residentName}` : ""}${bedStatus ? `\n${String(bedStatus).replaceAll("_", " ")}` : ""}`
           : label || object.type;
       group.add(
         new Konva.Text({
@@ -701,17 +724,22 @@ export default function BookingMapView() {
               : object.height,
           text: bedLabel,
           fontFamily: "Segoe UI, Arial",
-          fontSize: object.type === "ROOM" ? 15 : 12,
+          fontSize:
+            object.type === "ROOM" ? 15 : isNonBookableBed ? 10 : 12,
           fontStyle: object.type === "ROOM" ? "bold" : "normal",
           fill:
             allocation
               ? themeColor("--status-allocated-fg")
-              : isHomeLeave
-                ? themeColor("--status-confirmed-fg")
-                : ["IN_HOUSE", "OCCUPIED"].includes(bedStatus) &&
-                    object.type === "BED"
-                  ? themeColor("--status-in_house-fg")
-                  : themeColor("--status-unknown-fg"),
+              : isNonBookableBed
+                ? themeColor("--status-checked_out-fg")
+                : isHomeLeave
+                  ? themeColor("--status-confirmed-fg")
+                  : isVipRoom
+                    ? themeColor("--status-confirmed-fg")
+                    : ["IN_HOUSE", "OCCUPIED"].includes(bedStatus) &&
+                        object.type === "BED"
+                      ? themeColor("--status-in_house-fg")
+                      : themeColor("--status-unknown-fg"),
           align: "center",
           verticalAlign: object.type === "ROOM" ? "top" : "middle",
           listening: false,
@@ -1124,12 +1152,24 @@ export default function BookingMapView() {
                     Home leave
                   </span>
                   <span>
+                    <i className="floor-map-swatch floor-map-swatch--non-bookable" />
+                    Non-bookable bed
+                  </span>
+                  <span>
                     <i className="floor-map-swatch floor-map-swatch--vacant" />
                     Vacant
                   </span>
                   <span>
                     <i className="floor-map-swatch floor-map-swatch--allocated" />
                     Allocated room
+                  </span>
+                  <span>
+                    <i className="floor-map-swatch floor-map-swatch--standard" />
+                    Standard room
+                  </span>
+                  <span>
+                    <i className="floor-map-swatch floor-map-swatch--vip" />
+                    VIP room
                   </span>
                   <span>
                     <i className="floor-map-swatch floor-map-swatch--other" />
