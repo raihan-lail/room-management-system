@@ -376,6 +376,15 @@
 .floor-map-select { display: flex; align-items: center; gap: 8px; }
 .floor-map-select > span, .floor-map-add > label { font-weight: 600; }
 .floor-map-tools { gap: 12px; }
+.floor-map-export { position: relative; }
+.floor-map-export summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.floor-map-export summary::-webkit-details-marker { display: none; }
+.floor-map-export summary[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+.floor-map-export-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 10; min-width: 190px; padding: 8px; background: var(--status-in_house-fg); border: 1px solid var(--status-checked_out-bg); border-radius: 4px; }
+.floor-map-export-menu label { display: block; margin-bottom: 8px; color: var(--brand-nav); font-size: 12px; }
+.floor-map-export-menu input { display: block; width: 100%; margin-top: 3px; padding: 5px 7px; color: var(--brand-nav); background: var(--status-in_house-fg); border: 1px solid var(--status-checked_out-bg); border-radius: 3px; }
+.floor-map-export-menu button { display: block; width: 100%; padding: 6px 8px; color: var(--brand-nav); text-align: left; background: transparent; border: 0; border-radius: 3px; cursor: pointer; }
+.floor-map-export-menu button:hover { background: var(--brand-soft); }
 .floor-map-zoom { gap: 4px; padding: 3px; border: 1px solid var(--status-checked_out-bg); border-radius: 4px; }
 .floor-map-zoom button { min-width: 32px; padding: 4px 8px; color: var(--brand-nav); background: var(--status-in_house-fg); border: 0; border-radius: 3px; cursor: pointer; }
 .floor-map-zoom button:hover { background: var(--brand-soft); }
