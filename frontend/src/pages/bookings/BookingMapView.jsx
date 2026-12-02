@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import Konva from "konva";
+import { jsPDF } from "jspdf";
 import MainLayout from "../../components/MainLayout";
 import BookingTooltip from "../../components/BookingTooltip";
 import apiRequest from "../../api/client";
@@ -219,12 +220,14 @@ export default function BookingMapView() {
   const [addType, setAddType] = useState("");
   const [canvasReady, setCanvasReady] = useState(false);
   const [canvasRevision, setCanvasRevision] = useState(0);
+  const [exportSize, setExportSize] = useState({ width: 1600, height: 1000 });
   const [editorCollapsed, setEditorCollapsed] = useState(false);
   const [backgroundImage, setBackgroundImage] = useState(null);
   const [viewport, setViewport] = useState({ width: 900, height: 600 });
   const [hoveredBooking, setHoveredBooking] = useState(null);
   const [tooltipPosition, setTooltipPosition] = useState(null);
   const stageHost = useRef(null);
+  const exportFormatRef = useRef(null);
   const stageRef = useRef(null);
   const layerRef = useRef(null);
   const transformerRef = useRef(null);
@@ -254,6 +257,8 @@ export default function BookingMapView() {
   );
   const availableRooms = rooms.filter((room) => !placedRoomIds.has(room.id));
   const floor = floors.find((item) => item.id === floorId);
+  const canvasWidth = (editing ? draft?.width : map?.width) ?? 0;
+  const canvasHeight = (editing ? draft?.height : map?.height) ?? 0;
 
   const loadFloorMap = useCallback(
     async (id) => {
@@ -534,8 +539,8 @@ export default function BookingMapView() {
       new Konva.Rect({
         x: 0,
         y: 0,
-        width: map.width,
-        height: map.height,
+        width: canvasWidth,
+        height: canvasHeight,
         fill: themeColor("--status-in_house-fg"),
         stroke: themeColor("--status-checked_out-border"),
         strokeWidth: 1,
@@ -547,8 +552,8 @@ export default function BookingMapView() {
         new Konva.Image({
           x: 0,
           y: 0,
-          width: map.width,
-          height: map.height,
+          width: canvasWidth,
+          height: canvasHeight,
           image: backgroundImage,
           listening: false,
         }),
@@ -845,6 +850,8 @@ export default function BookingMapView() {
     editing,
     selectedId,
     canvasReady,
+    canvasWidth,
+    canvasHeight,
     backgroundImage,
     canvasRevision,
     updateHoverPosition,
@@ -945,18 +952,185 @@ export default function BookingMapView() {
     if (stageRef.current) stageRef.current.scale({ x: zoom, y: zoom });
   }, [zoom]);
 
-  const fitMap = () => {
-    if (!map || !stageRef.current) return;
+  const fitMap = (width = canvasWidth, height = canvasHeight) => {
+    if (!map || !stageRef.current || !width || !height) return;
     const scale = Math.min(
-      (viewport.width - 40) / map.width,
-      (viewport.height - 40) / map.height,
+      (viewport.width - 40) / width,
+      (viewport.height - 40) / height,
       1,
     );
     setZoom(scale);
     stageRef.current.position({
-      x: (viewport.width - map.width * scale) / 2,
-      y: (viewport.height - map.height * scale) / 2,
+      x: (viewport.width - width * scale) / 2,
+      y: (viewport.height - height * scale) / 2,
     });
+  };
+
+  const exportMap = (format) => {
+    try {
+      const stage = stageRef.current;
+      if (!stage || !map || !canvasWidth || !canvasHeight) return;
+      const isJpeg = format === "JPEG";
+      const width = Math.max(640, Math.min(5000, Number(exportSize.width) || 1600));
+      const height = Math.max(480, Math.min(5000, Number(exportSize.height) || 1000));
+      const previousTransform = {
+        scaleX: stage.scaleX(),
+        scaleY: stage.scaleY(),
+        x: stage.x(),
+        y: stage.y(),
+      };
+      let mapCanvas;
+      try {
+        stage.scale({ x: 1, y: 1 });
+        stage.position({ x: 0, y: 0 });
+        stage.batchDraw();
+        const pixelRatio = Math.min(
+          2,
+          Math.max(1, width / canvasWidth, height / canvasHeight),
+        );
+        mapCanvas = stage.toCanvas({
+          x: 0,
+          y: 0,
+          width: canvasWidth,
+          height: canvasHeight,
+          pixelRatio,
+        });
+      } finally {
+        stage.scale({ x: previousTransform.scaleX, y: previousTransform.scaleY });
+        stage.position({ x: previousTransform.x, y: previousTransform.y });
+        stage.batchDraw();
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas export is unavailable");
+      context.fillStyle = themeColor("--status-in_house-fg");
+      context.fillRect(0, 0, width, height);
+
+      const scaleBase = Math.min(width, height);
+      const padding = Math.round(Math.min(32, Math.max(14, scaleBase * 0.02)));
+      const titleSize = Math.round(Math.min(30, Math.max(15, scaleBase * 0.024)));
+      const titleText = [floor?.locationName, floor?.name ?? "Floor map"]
+        .filter(Boolean)
+        .join(" · ");
+      const headerHeight = padding + Math.round(titleSize * 1.3);
+      context.fillStyle = themeColor("--brand-nav");
+      context.textAlign = "left";
+      context.textBaseline = "top";
+      context.font = `600 ${titleSize}px sans-serif`;
+      context.fillText(titleText, padding, padding);
+
+      const legendItems = [
+        ["Occupied", "--status-in_house-bg", "--status-checked_out-border"],
+        ["Booked", "--status-confirmed-bg", "--status-checked_out-border"],
+        ["Home leave", "--status-confirmed-bg", "--status-home_leave-border"],
+        ["Non-bookable bed", "--status-checked_out-bg", "--status-checked_out-border"],
+        ["Vacant", "--status-in_house-fg", "--status-checked_out-border"],
+        ["Allocated room", "--status-allocated-bg", "--status-allocated-border"],
+        ["Standard room", "--status-in_house-fg", "--brand-nav"],
+        ["VIP room", "--status-confirmed-bg", "--brand-bold"],
+        ["Other", "--status-checked_out-bg", "--status-checked_out-border"],
+      ];
+      const legendFontSize = Math.round(
+        Math.min(16, Math.max(10, scaleBase * 0.012)),
+      );
+      const swatchSize = Math.round(legendFontSize * 0.85);
+      const itemGap = Math.round(legendFontSize * 0.9);
+      const rowHeight = Math.round(legendFontSize * 1.6);
+      context.font = `${legendFontSize}px sans-serif`;
+      const legendRows = [];
+      let legendRow = [];
+      let legendRowWidth = 0;
+      const maxRowWidth = width - padding * 2;
+      for (const item of legendItems) {
+        const itemWidth = swatchSize + 6 + context.measureText(item[0]).width;
+        if (
+          legendRow.length &&
+          legendRowWidth + itemGap + itemWidth > maxRowWidth
+        ) {
+          legendRows.push(legendRow);
+          legendRow = [];
+          legendRowWidth = 0;
+        }
+        legendRowWidth += (legendRow.length ? itemGap : 0) + itemWidth;
+        legendRow.push(item);
+      }
+      if (legendRow.length) legendRows.push(legendRow);
+      const footerHeight = legendRows.length * rowHeight + padding;
+
+      const mapArea = {
+        x: padding,
+        y: headerHeight,
+        width: width - padding * 2,
+        height: height - headerHeight - footerHeight,
+      };
+      const mapScale = Math.min(
+        mapArea.width / mapCanvas.width,
+        mapArea.height / mapCanvas.height,
+      );
+      const mapWidth = mapCanvas.width * mapScale;
+      const mapHeight = mapCanvas.height * mapScale;
+      context.drawImage(
+        mapCanvas,
+        mapArea.x + (mapArea.width - mapWidth) / 2,
+        mapArea.y + (mapArea.height - mapHeight) / 2,
+        mapWidth,
+        mapHeight,
+      );
+
+      context.font = `${legendFontSize}px sans-serif`;
+      context.textBaseline = "middle";
+      let legendY = height - footerHeight + padding / 2 + rowHeight / 2;
+      for (const row of legendRows) {
+        let legendX = padding;
+        for (const [label, fillColor, borderColor] of row) {
+          context.fillStyle = themeColor(fillColor);
+          context.strokeStyle = themeColor(borderColor);
+          context.lineWidth = 1;
+          context.fillRect(
+            legendX,
+            legendY - swatchSize / 2,
+            swatchSize,
+            swatchSize,
+          );
+          context.strokeRect(
+            legendX,
+            legendY - swatchSize / 2,
+            swatchSize,
+            swatchSize,
+          );
+          context.fillStyle = themeColor("--brand-nav");
+          context.fillText(label, legendX + swatchSize + 6, legendY);
+          legendX +=
+            swatchSize + 6 + context.measureText(label).width + itemGap;
+        }
+        legendY += rowHeight;
+      }
+      const dataUrl = canvas.toDataURL(isJpeg ? "image/jpeg" : "image/png", 1);
+      const baseName = (floor?.name ?? "floor-map").replace(/[\\/:*?"<>|]/g, "-");
+
+      if (format === "PDF") {
+        const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const imageRatio = canvas.width / canvas.height;
+        const pageRatio = pageWidth / pageHeight;
+        const width = imageRatio > pageRatio ? pageWidth : pageHeight * imageRatio;
+        const height = imageRatio > pageRatio ? pageWidth / imageRatio : pageHeight;
+        pdf.addImage(dataUrl, "PNG", (pageWidth - width) / 2, (pageHeight - height) / 2, width, height);
+        pdf.save(`${baseName}.pdf`);
+      } else {
+        const link = document.createElement("a");
+        link.href = dataUrl;
+        link.download = `${baseName}.${isJpeg ? "jpg" : "png"}`;
+        link.click();
+      }
+      if (exportFormatRef.current) exportFormatRef.current.open = false;
+    } catch {
+      setError("Unable to export the floor map. Please try again.");
+    }
   };
   const zoomBy = (factor) =>
     setZoom((value) => Math.max(0.2, Math.min(3, value * factor)));
@@ -987,6 +1161,35 @@ export default function BookingMapView() {
         entry.id === selectedId ? next : entry,
       );
     });
+  const changeCanvas = (key, value) => {
+    const next = Math.round(Number(value));
+    if (!Number.isFinite(next)) return;
+    const clamped = Math.min(10000, Math.max(100, next));
+    setDraft((current) => ({ ...current, [key]: clamped }));
+  };
+  const rotateCanvas = (angle) => {
+    if (!draft) return;
+    const nextWidth = draft.height;
+    const nextHeight = draft.width;
+    setDraft((current) => {
+      if (!current) return current;
+      const width = current.width;
+      const height = current.height;
+      const clockwise = angle > 0;
+      return {
+        ...current,
+        width: height,
+        height: width,
+        objects: current.objects.map((object) => ({
+          ...object,
+          x: clockwise ? height - object.y : object.y,
+          y: clockwise ? object.x : width - object.x,
+          rotation: ((((object.rotation ?? 0) + angle) % 360) + 360) % 360,
+        })),
+      };
+    });
+    fitMap(nextWidth, nextHeight);
+  };
   const reorder = (direction) => {
     const current = selected?.zIndex ?? 0;
     setObjects((items) =>
@@ -1045,6 +1248,51 @@ export default function BookingMapView() {
             </select>
           </label>
           <div className="floor-map-tools">
+            {!editing && (
+              <details className="floor-map-export" ref={exportFormatRef}>
+                <summary
+                  className="btn btn-neutral"
+                  aria-disabled={!map || !canvasReady}
+                  onClick={(event) => {
+                    if (!map || !canvasReady) event.preventDefault();
+                  }}
+                >
+                  Export map <i className="bi bi-chevron-down" />
+                </summary>
+                <div className="floor-map-export-menu">
+                  <label>
+                    Image width
+                    <input
+                      type="number"
+                      min="640"
+                      max="5000"
+                      value={exportSize.width}
+                      onChange={(event) => setExportSize((size) => ({ ...size, width: event.target.value }))}
+                    />
+                  </label>
+                  <label>
+                    Image height
+                    <input
+                      type="number"
+                      min="480"
+                      max="5000"
+                      value={exportSize.height}
+                      onChange={(event) => setExportSize((size) => ({ ...size, height: event.target.value }))}
+                    />
+                  </label>
+                  {["PNG", "JPEG", "PDF"].map((format) => (
+                    <button
+                      key={format}
+                      type="button"
+                      disabled={!map || !canvasReady}
+                      onClick={() => exportMap(format)}
+                    >
+                      {format}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
             {editing ? (
               <>
                 <button
@@ -1099,7 +1347,7 @@ export default function BookingMapView() {
               >
                 Reset
               </button>
-              <button type="button" onClick={fitMap}>
+              <button type="button" onClick={() => fitMap()}>
                 Fit
               </button>
             </div>
@@ -1134,7 +1382,7 @@ export default function BookingMapView() {
                 <div>
                   <h2>{floor?.name ?? "Floor map"}</h2>
                   <p>
-                    {floor?.locationName} · {map.width} × {map.height} layout
+                    {floor?.locationName} · {canvasWidth} × {canvasHeight} layout
                     units
                   </p>
                 </div>
@@ -1272,6 +1520,7 @@ export default function BookingMapView() {
                             </select>
                           )}
                         </div>
+                        
                         {selected ? (
                           <>
                             <div className="floor-map-editor-section">
@@ -1393,6 +1642,51 @@ export default function BookingMapView() {
                             Select an object on the map to view its properties.
                           </p>
                         )}
+                        <div className="floor-map-editor-section">
+                          <h4>Canvas</h4>
+                          <label>
+                            Width
+                            <input
+                              className="form-control"
+                              type="number"
+                              min="100"
+                              max="10000"
+                              value={draft.width}
+                              onChange={(event) =>
+                                changeCanvas("width", event.target.value)
+                              }
+                            />
+                          </label>
+                          <label>
+                            Height
+                            <input
+                              className="form-control"
+                              type="number"
+                              min="100"
+                              max="10000"
+                              value={draft.height}
+                              onChange={(event) =>
+                                changeCanvas("height", event.target.value)
+                              }
+                            />
+                          </label>
+                          <div className="floor-map-layer-actions">
+                            <button
+                              type="button"
+                              className="btn btn-neutral"
+                              onClick={() => rotateCanvas(-90)}
+                            >
+                              Rotate left 90°
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-neutral"
+                              onClick={() => rotateCanvas(90)}
+                            >
+                              Rotate right 90°
+                            </button>
+                          </div>
+                        </div>
                       </>
                     )}
                   </aside>
