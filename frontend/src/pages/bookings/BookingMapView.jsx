@@ -1164,7 +1164,7 @@ export default function BookingMapView() {
   const changeCanvas = (key, value) => {
     const next = Math.round(Number(value));
     if (!Number.isFinite(next)) return;
-    const clamped = Math.min(10000, Math.max(100, next));
+    const clamped = Math.min(10000, Math.max(0, next));
     setDraft((current) => ({ ...current, [key]: clamped }));
   };
   const rotateCanvas = (angle) => {
@@ -1649,7 +1649,7 @@ export default function BookingMapView() {
                             <input
                               className="form-control"
                               type="number"
-                              min="100"
+                              min="0"
                               max="10000"
                               value={draft.width}
                               onChange={(event) =>
@@ -1662,7 +1662,7 @@ export default function BookingMapView() {
                             <input
                               className="form-control"
                               type="number"
-                              min="100"
+                              min="0"
                               max="10000"
                               value={draft.height}
                               onChange={(event) =>
