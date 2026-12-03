@@ -2025,6 +2025,82 @@ textarea,
   color: var(--brand-bold);
 }
 
+.frontdesk-view {
+  position: relative;
+}
+
+.btn.frontdesk-view__trigger {
+  padding: 5px 10px;
+
+  font-size: 11px;
+  line-height: 15px;
+
+  list-style: none;
+}
+
+.frontdesk-view__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.frontdesk-view__trigger i {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.frontdesk-view__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+
+  min-width: 190px;
+  padding: 8px;
+
+  background-color: #ffffff;
+  border: 1px solid var(--status-checked_out-bg);
+  border-radius: 4px;
+}
+
+.frontdesk-view__option {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+
+  width: 100%;
+  padding: 6px 8px;
+
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+
+  color: var(--brand-nav);
+
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+
+  text-align: left;
+  cursor: pointer;
+}
+
+.frontdesk-view__option:hover {
+  background-color: var(--brand-soft);
+}
+
+.frontdesk-view__option.is-active {
+  background-color: var(--brand-soft);
+  color: var(--brand-bold);
+}
+
+.frontdesk-view__option-label {
+  flex: 1 1 auto;
+}
+
+.frontdesk-view .frontdesk-segment__dot.is-hidden {
+  visibility: hidden;
+}
+
 .history-frozen-columns tr > :nth-child(-n + 3):not([colspan]) {
   position: sticky;
   z-index: 1;
