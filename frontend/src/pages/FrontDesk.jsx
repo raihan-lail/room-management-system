@@ -310,6 +310,10 @@ export default function FrontDesk() {
   }, [actionSuccess]);
 
   const segmentCounts = bookingCounts;
+  const activeSegmentCount = segmentCounts[segment] ?? 0;
+  const activeSegmentNeedsAction = isCurrentRange
+    && ALERT_SEGMENTS.has(segment)
+    && activeSegmentCount > 0;
   const segmentBookings = isHomeLeave ? homeLeaveList : bookingList;
 
   /*
@@ -755,39 +759,46 @@ export default function FrontDesk() {
                 />
               </label>
 
-              <div
-                className="frontdesk-segments"
-                role="tablist"
-                aria-label="Booking segment"
-              >
-                {SEGMENTS.map((item) => {
-                  const needsAction = isCurrentRange
-                    && ALERT_SEGMENTS.has(item.id)
-                    && (segmentCounts[item.id] ?? 0) > 0;
+              <details className="frontdesk-view">
+                <summary className="btn btn-neutral frontdesk-view__trigger">
+                  <span
+                    className={`frontdesk-segment__dot${activeSegmentNeedsAction ? "" : " is-hidden"}`}
+                    aria-hidden={!activeSegmentNeedsAction}
+                    aria-label={activeSegmentNeedsAction ? `${activeSegment?.label} needs action` : undefined}
+                  />
+                  {activeSegment?.label}
+                  <span className="frontdesk-segment__count">{activeSegmentCount}</span>
+                  <i className="bi bi-chevron-down" aria-hidden="true" />
+                </summary>
+                <div className="frontdesk-view__menu">
+                  {SEGMENTS.map((item) => {
+                    const itemCount = segmentCounts[item.id] ?? 0;
+                    const needsAction = isCurrentRange
+                      && ALERT_SEGMENTS.has(item.id)
+                      && itemCount > 0;
 
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={segment === item.id}
-                      className={`frontdesk-segment ${segment === item.id ? "is-active" : ""}`}
-                      onClick={() => handleSegmentChange(item.id)}
-                    >
-                      {needsAction && (
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`frontdesk-view__option${segment === item.id ? " is-active" : ""}`}
+                        onClick={(event) => {
+                          handleSegmentChange(item.id);
+                          event.currentTarget.closest("details")?.removeAttribute("open");
+                        }}
+                      >
                         <span
-                          className="frontdesk-segment__dot"
-                          aria-label={`${item.label} needs action`}
+                          className={`frontdesk-segment__dot${needsAction ? "" : " is-hidden"}`}
+                          aria-hidden={!needsAction}
+                          aria-label={needsAction ? `${item.label} needs action` : undefined}
                         />
-                      )}
-                      {item.label}
-                      <span className="frontdesk-segment__count">
-                        {segmentCounts[item.id] ?? 0}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <span className="frontdesk-view__option-label">{item.label}</span>
+                        <span className="frontdesk-segment__count">{itemCount}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </details>
             </div>
           </div>
         </div>
