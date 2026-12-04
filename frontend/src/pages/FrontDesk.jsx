@@ -6,18 +6,20 @@ import BookingModal from "../components/modals/BookingModal";
 import BookingDetailsModal from "../components/modals/BookingDetailsModal";
 import ConfirmModal from "../components/modals/ConfirmModal";
 import ExportModal from "../components/modals/ExportModal";
-import {
-  addFormSchemas,
-  buildRow,
-} from "../components/modals/addFormSchemas";
+import { addFormSchemas, buildRow } from "../components/modals/addFormSchemas";
 import FlexibleButton from "../components/FlexibleButtons";
 import PageSizeSelect from "../components/PageSizeSelect";
 import useAuth from "../contexts/useAuth";
 import { COUNTRIES } from "../data/countries";
 
-
 const PAGE_SIZE = 10;
-const BOOKING_TABS = ["arrival", "in-house", "home_leave", "near-end", "departure"];
+const BOOKING_TABS = [
+  "arrival",
+  "in-house",
+  "home_leave",
+  "near-end",
+  "departure",
+];
 const ALERT_SEGMENTS = new Set(["arrival", "near-end", "departure"]);
 
 const GENDER_LABELS = {
@@ -27,7 +29,12 @@ const GENDER_LABELS = {
 };
 
 const EXPORT_FILTER_FIELDS = [
-  { name: "search", label: "Search", type: "search", placeholder: "Resident, room, bed, company..." },
+  {
+    name: "search",
+    label: "Search",
+    type: "search",
+    placeholder: "Resident, room, bed, company...",
+  },
   { name: "startedAtFrom", label: "Start From", type: "date" },
   { name: "startedAtTo", label: "Start To", type: "date" },
   { name: "checkedInAt", label: "Checked In At", type: "date" },
@@ -35,13 +42,24 @@ const EXPORT_FILTER_FIELDS = [
   { name: "bookedAtFrom", label: "Booked From", type: "date" },
   { name: "bookedAtTo", label: "Booked To", type: "date" },
   { name: "residentName", label: "Resident Name" },
-  { name: "country", label: "Nationality", type: "select", placeholderOption: "All nationalities", searchable: true, searchPlaceholder: "Search country...", options: COUNTRIES.map((country) => ({ value: country, label: country })) },
+  {
+    name: "country",
+    label: "Nationality",
+    type: "select",
+    placeholderOption: "All nationalities",
+    searchable: true,
+    searchPlaceholder: "Search country...",
+    options: COUNTRIES.map((country) => ({ value: country, label: country })),
+  },
   {
     name: "gender",
     label: "Gender",
     type: "select",
     placeholderOption: "All genders",
-    options: Object.entries(GENDER_LABELS).map(([value, label]) => ({ value, label })),
+    options: Object.entries(GENDER_LABELS).map(([value, label]) => ({
+      value,
+      label,
+    })),
   },
   { name: "company", label: "Company" },
   { name: "title", label: "Title" },
@@ -52,11 +70,36 @@ const EXPORT_FILTER_FIELDS = [
 ];
 
 const SEGMENTS = [
-  { id: "arrival", label: "Arrival", icon: "bi-box-arrow-in-down", title: "Arrival Schedule" },
-  { id: "in-house", label: "In House", icon: "bi-house-door", title: "Current In House" },
-   { id: "home_leave", label: "Home Leave", icon: "bi-door-open", title: "Current Home Leave" },
-   { id: "near-end", label: "Near End Date", icon: "bi-door-open", title: "Ended Soon" },
-  { id: "departure", label: "Departure", icon: "bi-box-arrow-right", title: "Departure Schedule" },
+  {
+    id: "arrival",
+    label: "Arrival",
+    icon: "bi-box-arrow-in-down",
+    title: "Arrival Schedule",
+  },
+  {
+    id: "in-house",
+    label: "In House",
+    icon: "bi-house-door",
+    title: "Current In House",
+  },
+  {
+    id: "home_leave",
+    label: "Home Leave",
+    icon: "bi-door-open",
+    title: "Current Home Leave",
+  },
+  {
+    id: "near-end",
+    label: "Near End Date",
+    icon: "bi-door-open",
+    title: "Ended Soon",
+  },
+  {
+    id: "departure",
+    label: "Departure",
+    icon: "bi-box-arrow-right",
+    title: "Departure Schedule",
+  },
 ];
 
 const ACTION_SUCCESS_MESSAGES = {
@@ -65,7 +108,8 @@ const ACTION_SUCCESS_MESSAGES = {
   "home-leaves": (name) => `Home leave recorded for ${name}.`,
   "return-from-leave": (name) => `${name} returned from home leave.`,
   "send-reminder": (name) => `Near-end reminder email sent to ${name}.`,
-  cancel: (name) => `Booking cancellation request for ${name} successfully sent. `,
+  cancel: (name) =>
+    `Booking cancellation request for ${name} successfully sent. `,
   extend: (name) => `Booking extention request for ${name} successfully sent.`,
 };
 
@@ -85,11 +129,26 @@ const getTodayKey = () => {
 
 const toApiTab = (tab) => (tab === "home_leave" ? "home-leave" : tab);
 
+const formatFilenameDate = (value) => {
+  const date = new Date(`${value}T00:00:00`);
+  const month = new Intl.DateTimeFormat("en-US", { month: "long" })
+    .format(date)
+    .toLowerCase();
+
+  return `${date.getDate()}-${month}-${date.getFullYear()}`;
+};
+
 const toHomeLeaveRow = (booking) => {
   const leave = booking?.booking ? booking : null;
   const bookingRecord = leave?.booking ?? booking;
-  const embeddedLeaves = Array.isArray(bookingRecord?.homeLeaves) ? bookingRecord.homeLeaves : [];
-  const selectedLeave = leave ?? embeddedLeaves.find((item) => item.status === "ACTIVE") ?? embeddedLeaves[0] ?? {};
+  const embeddedLeaves = Array.isArray(bookingRecord?.homeLeaves)
+    ? bookingRecord.homeLeaves
+    : [];
+  const selectedLeave =
+    leave ??
+    embeddedLeaves.find((item) => item.status === "ACTIVE") ??
+    embeddedLeaves[0] ??
+    {};
 
   return {
     id: bookingRecord?.id,
@@ -118,7 +177,10 @@ export default function FrontDesk() {
     direction: "asc",
   });
   const [bookingList, setBookingList] = useState([]);
-  const [bookingPagination, setBookingPagination] = useState({ total: 0, totalPages: 1 });
+  const [bookingPagination, setBookingPagination] = useState({
+    total: 0,
+    totalPages: 1,
+  });
   const [bookingCounts, setBookingCounts] = useState({
     arrival: 0,
     "in-house": 0,
@@ -138,7 +200,8 @@ export default function FrontDesk() {
   const [isHomeLeaveModalOpen, setIsHomeLeaveModalOpen] = useState(false);
   const [homeLeaveBookings, setHomeLeaveBookings] = useState([]);
   const [homeLeaveBookingId, setHomeLeaveBookingId] = useState("");
-  const [isLoadingHomeLeaveBookings, setIsLoadingHomeLeaveBookings] = useState(false);
+  const [isLoadingHomeLeaveBookings, setIsLoadingHomeLeaveBookings] =
+    useState(false);
   const [homeLeaveStartedAt, setHomeLeaveStartedAt] = useState("");
   const [homeLeaveReason, setHomeLeaveReason] = useState("");
   const [editingRow, setEditingRow] = useState(null);
@@ -149,6 +212,7 @@ export default function FrontDesk() {
   const [checkingOutBooking, setCheckingOutBooking] = useState(null);
   const [viewingBookingId, setViewingBookingId] = useState(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isExportAllOpen, setIsExportAllOpen] = useState(false);
   const [startDate, setStartDate] = useState(getTodayKey);
   const [endDate, setEndDate] = useState(getTodayKey);
 
@@ -163,15 +227,11 @@ export default function FrontDesk() {
       : `${format(startDate)} - ${format(endDate)}`;
   }, [startDate, endDate]);
   const exportFilename = useMemo(() => {
-    const format = (value) => {
-      const date = new Date(`${value}T00:00:00`);
-      const month = new Intl.DateTimeFormat("en-US", { month: "long" }).format(date).toLowerCase();
-
-      return `${date.getDate()}-${month}-${date.getFullYear()}`;
-    };
-
-    return `${segment.replaceAll("_", "-")}-${format(startDate)}${startDate === endDate ? "" : `-to-${format(endDate)}`}.xlsx`;
+    return `${segment.replaceAll("_", "-")}-${formatFilenameDate(startDate)}${startDate === endDate ? "" : `-to-${formatFilenameDate(endDate)}`}.xlsx`;
   }, [segment, startDate, endDate]);
+  const exportAllFilename = useMemo(() => {
+    return `frontdesk-all-${formatFilenameDate(startDate)}${startDate === endDate ? "" : `-to-${formatFilenameDate(endDate)}`}.xlsx`;
+  }, [startDate, endDate]);
 
   const handleStartDateChange = (value) => {
     if (!value) return;
@@ -215,31 +275,33 @@ export default function FrontDesk() {
           endDate,
           ...(isCurrentRange ? {} : { history: "true" }),
         });
-        if (tab === "in-house" && isCurrentRange) params.set("status", "IN_HOUSE");
+        if (tab === "in-house" && isCurrentRange)
+          params.set("status", "IN_HOUSE");
         if (search.trim()) params.set("search", search.trim());
         return params;
       };
 
-      const countRequests = BOOKING_TABS
-        .filter((tab) => tab !== segment)
-        .map(async (tab) => {
-          const params = tab === "home_leave"
-            ? new URLSearchParams({
-              page: "1",
-              limit: "1",
-              startedAtFrom: startDate,
-              startedAtTo: endDate,
-              ...(isCurrentRange ? { status: "ACTIVE" } : {}),
-              ...(search.trim() ? { search: search.trim() } : {}),
-            })
-            : buildParams(tab);
+      const countRequests = BOOKING_TABS.filter((tab) => tab !== segment).map(
+        async (tab) => {
+          const params =
+            tab === "home_leave"
+              ? new URLSearchParams({
+                  page: "1",
+                  limit: "1",
+                  startedAtFrom: startDate,
+                  startedAtTo: endDate,
+                  ...(isCurrentRange ? { status: "ACTIVE" } : {}),
+                  ...(search.trim() ? { search: search.trim() } : {}),
+                })
+              : buildParams(tab);
           const countResponse = await apiRequest(
             tab === "home_leave"
               ? `/api/booking/home-leaves?${params.toString()}`
               : `/api/booking?${params.toString()}`,
           );
           return [tab, Number(countResponse?.pagination?.total ?? 0)];
-        });
+        },
+      );
 
       const homeLeaveParams = new URLSearchParams({
         page: String(currentPage),
@@ -250,9 +312,11 @@ export default function FrontDesk() {
         ...(search.trim() ? { search: search.trim() } : {}),
       });
       const [response, ...otherCounts] = await Promise.all([
-        apiRequest(segment === "home_leave"
-          ? `/api/booking/home-leaves?${homeLeaveParams}`
-          : `/api/booking?${buildParams(segment).toString()}`),
+        apiRequest(
+          segment === "home_leave"
+            ? `/api/booking/home-leaves?${homeLeaveParams}`
+            : `/api/booking?${buildParams(segment).toString()}`,
+        ),
         ...countRequests,
       ]);
       const pagination = response?.pagination ?? {};
@@ -265,22 +329,27 @@ export default function FrontDesk() {
       if (segment === "home_leave") {
         setHomeLeaveList(records.map(toHomeLeaveRow));
       } else {
-        setBookingList(records.map((booking) => ({
-          ...booking,
-          room: booking.bed?.room?.name ?? "",
-          guest: {
-            name: booking.resident?.fullName ?? "",
-            gender: booking.resident?.gender ?? "",
-            country: booking.resident?.nationality ?? "",
-            dept: booking.resident?.department ?? "",
-            meal_type: booking.resident?.mealType ?? "",
-          },
-          booked_at: booking.createdAt?.slice(0, 10) ?? "",
-          started_at: booking.startedAt?.slice(0, 10) ?? "",
-          ended_at: booking.endedAt?.slice(0, 10) ?? "",
-        })));
+        setBookingList(
+          records.map((booking) => ({
+            ...booking,
+            room: booking.bed?.room?.name ?? "",
+            guest: {
+              name: booking.resident?.fullName ?? "",
+              gender: booking.resident?.gender ?? "",
+              country: booking.resident?.nationality ?? "",
+              dept: booking.resident?.department ?? "",
+              meal_type: booking.resident?.mealType ?? "",
+            },
+            booked_at: booking.createdAt?.slice(0, 10) ?? "",
+            started_at: booking.startedAt?.slice(0, 10) ?? "",
+            ended_at: booking.endedAt?.slice(0, 10) ?? "",
+          })),
+        );
       }
-      const totalPages = Math.max(1, Number(pagination.totalPages ?? Math.ceil(total / pageSize)));
+      const totalPages = Math.max(
+        1,
+        Number(pagination.totalPages ?? Math.ceil(total / pageSize)),
+      );
       setBookingPagination({ total, totalPages });
       if (currentPage > totalPages) setCurrentPage(totalPages);
     } catch (err) {
@@ -291,15 +360,23 @@ export default function FrontDesk() {
     } finally {
       setIsLoading(false);
     }
-  }, [currentPage, pageSize, isCurrentRange, search, segment, startDate, endDate]);
+  }, [
+    currentPage,
+    pageSize,
+    isCurrentRange,
+    search,
+    segment,
+    startDate,
+    endDate,
+  ]);
 
   useEffect(() => {
-  const timer = window.setTimeout(() => {
-    loadBookings();
-  }, 0);
+    const timer = window.setTimeout(() => {
+      loadBookings();
+    }, 0);
 
-  return () => window.clearTimeout(timer);
-}, [loadBookings]);
+    return () => window.clearTimeout(timer);
+  }, [loadBookings]);
 
   useEffect(() => {
     if (!actionSuccess) return undefined;
@@ -311,9 +388,8 @@ export default function FrontDesk() {
 
   const segmentCounts = bookingCounts;
   const activeSegmentCount = segmentCounts[segment] ?? 0;
-  const activeSegmentNeedsAction = isCurrentRange
-    && ALERT_SEGMENTS.has(segment)
-    && activeSegmentCount > 0;
+  const activeSegmentNeedsAction =
+    isCurrentRange && ALERT_SEGMENTS.has(segment) && activeSegmentCount > 0;
   const segmentBookings = isHomeLeave ? homeLeaveList : bookingList;
 
   /*
@@ -385,7 +461,9 @@ export default function FrontDesk() {
       return;
     }
 
-    const succeeded = await performBookingAction(cancellingBooking, "cancel", { reason });
+    const succeeded = await performBookingAction(cancellingBooking, "cancel", {
+      reason,
+    });
     if (succeeded) {
       setCancellingBooking(null);
       setCancelReason("");
@@ -394,7 +472,11 @@ export default function FrontDesk() {
 
   const submitExtension = (event) => {
     event.preventDefault();
-    if (!extendingRow || !extensionDate || extensionDate <= extendingRow.ended_at) {
+    if (
+      !extendingRow ||
+      !extensionDate ||
+      extensionDate <= extendingRow.ended_at
+    ) {
       setActionError("Choose an end date later than the current end date.");
       return;
     }
@@ -433,12 +515,14 @@ export default function FrontDesk() {
       const response = await apiRequest(`/api/booking?${params.toString()}`);
       const records = Array.isArray(response?.data) ? response.data : [];
 
-      setHomeLeaveBookings(records.map((booking) => ({
-        id: booking.id,
-        bookingNumber: booking.bookingNumber ?? "",
-        name: booking.resident?.fullName ?? "",
-        room: booking.bed?.room?.name ?? "",
-      })));
+      setHomeLeaveBookings(
+        records.map((booking) => ({
+          id: booking.id,
+          bookingNumber: booking.bookingNumber ?? "",
+          name: booking.resident?.fullName ?? "",
+          room: booking.bed?.room?.name ?? "",
+        })),
+      );
     } catch (err) {
       setActionError(err.message || "Failed to load in-house bookings.");
     } finally {
@@ -455,9 +539,10 @@ export default function FrontDesk() {
     setActionError("");
   };
 
-  const selectedHomeLeaveBooking = homeLeaveRow
-    ?? homeLeaveBookings.find((booking) => booking.id === homeLeaveBookingId)
-    ?? null;
+  const selectedHomeLeaveBooking =
+    homeLeaveRow ??
+    homeLeaveBookings.find((booking) => booking.id === homeLeaveBookingId) ??
+    null;
 
   const submitHomeLeave = async (event) => {
     event.preventDefault();
@@ -472,10 +557,16 @@ export default function FrontDesk() {
       return;
     }
 
-    const succeeded = await performBookingAction(selectedHomeLeaveBooking, "home-leaves", {
-      startedAt: new Date(`${homeLeaveStartedAt}T00:00:00.000Z`).toISOString(),
-      reason: homeLeaveReason.trim(),
-    });
+    const succeeded = await performBookingAction(
+      selectedHomeLeaveBooking,
+      "home-leaves",
+      {
+        startedAt: new Date(
+          `${homeLeaveStartedAt}T00:00:00.000Z`,
+        ).toISOString(),
+        reason: homeLeaveReason.trim(),
+      },
+    );
 
     if (succeeded) {
       setIsHomeLeaveModalOpen(false);
@@ -598,12 +689,18 @@ export default function FrontDesk() {
   const safePage = Math.min(currentPage, totalPages);
 
   const pagedBookings = sortedBookings;
-  const overdueArrivalCount = segment === "arrival" && isCurrentRange
-    ? bookingList.filter((booking) => booking.started_at && booking.started_at < getTodayKey()).length
-    : 0;
-  const overdueDepartureCount = segment === "departure" && isCurrentRange
-    ? bookingList.filter((booking) => booking.ended_at && booking.ended_at < getTodayKey()).length
-    : 0;
+  const overdueArrivalCount =
+    segment === "arrival" && isCurrentRange
+      ? bookingList.filter(
+          (booking) => booking.started_at && booking.started_at < getTodayKey(),
+        ).length
+      : 0;
+  const overdueDepartureCount =
+    segment === "departure" && isCurrentRange
+      ? bookingList.filter(
+          (booking) => booking.ended_at && booking.ended_at < getTodayKey(),
+        ).length
+      : 0;
 
   const startRow =
     bookingPagination.total === 0 ? 0 : (safePage - 1) * pageSize + 1;
@@ -729,12 +826,12 @@ export default function FrontDesk() {
           <div className="dashboard-header__text">
             <h1 className="dashboard-header__title">
               {activeSegment?.title || "Arrival Schedule"}
-              {!(startDate === today && endDate === today) ? ` - ${selectedRangeLabel}` : ""}
+              {!(startDate === today && endDate === today)
+                ? ` - ${selectedRangeLabel}`
+                : ""}
             </h1>
 
-           
-
-<div className="frontdesk-filters">
+            <div className="frontdesk-filters">
               <label className="frontdesk-date">
                 <i className="bi bi-calendar3" aria-hidden="true" />
                 <span>From</span>
@@ -743,7 +840,9 @@ export default function FrontDesk() {
                   aria-label="Filter start date"
                   value={startDate}
                   max={endDate}
-                  onChange={(event) => handleStartDateChange(event.target.value)}
+                  onChange={(event) =>
+                    handleStartDateChange(event.target.value)
+                  }
                 />
               </label>
               <label className="frontdesk-date">
@@ -764,18 +863,25 @@ export default function FrontDesk() {
                   <span
                     className={`frontdesk-segment__dot${activeSegmentNeedsAction ? "" : " is-hidden"}`}
                     aria-hidden={!activeSegmentNeedsAction}
-                    aria-label={activeSegmentNeedsAction ? `${activeSegment?.label} needs action` : undefined}
+                    aria-label={
+                      activeSegmentNeedsAction
+                        ? `${activeSegment?.label} needs action`
+                        : undefined
+                    }
                   />
                   {activeSegment?.label}
-                  <span className="frontdesk-segment__count">{activeSegmentCount}</span>
+                  <span className="frontdesk-segment__count">
+                    {activeSegmentCount}
+                  </span>
                   <i className="bi bi-chevron-down" aria-hidden="true" />
                 </summary>
                 <div className="frontdesk-view__menu">
                   {SEGMENTS.map((item) => {
                     const itemCount = segmentCounts[item.id] ?? 0;
-                    const needsAction = isCurrentRange
-                      && ALERT_SEGMENTS.has(item.id)
-                      && itemCount > 0;
+                    const needsAction =
+                      isCurrentRange &&
+                      ALERT_SEGMENTS.has(item.id) &&
+                      itemCount > 0;
 
                     return (
                       <button
@@ -784,16 +890,26 @@ export default function FrontDesk() {
                         className={`frontdesk-view__option${segment === item.id ? " is-active" : ""}`}
                         onClick={(event) => {
                           handleSegmentChange(item.id);
-                          event.currentTarget.closest("details")?.removeAttribute("open");
+                          event.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open");
                         }}
                       >
                         <span
                           className={`frontdesk-segment__dot${needsAction ? "" : " is-hidden"}`}
                           aria-hidden={!needsAction}
-                          aria-label={needsAction ? `${item.label} needs action` : undefined}
+                          aria-label={
+                            needsAction
+                              ? `${item.label} needs action`
+                              : undefined
+                          }
                         />
-                        <span className="frontdesk-view__option-label">{item.label}</span>
-                        <span className="frontdesk-segment__count">{itemCount}</span>
+                        <span className="frontdesk-view__option-label">
+                          {item.label}
+                        </span>
+                        <span className="frontdesk-segment__count">
+                          {itemCount}
+                        </span>
                       </button>
                     );
                   })}
@@ -809,12 +925,10 @@ export default function FrontDesk() {
             <i className="bi bi-search" aria-hidden="true" />
             <input
               type="search"
-aria-label={
-                  isHomeLeave
-                    ? "Search home leaves"
-                    : "Search bookings"
-                }
-                placeholder={
+              aria-label={
+                isHomeLeave ? "Search home leaves" : "Search bookings"
+              }
+              placeholder={
                 isHomeLeave
                   ? "Search by booking ID or name..."
                   : "Search by room, guest, country, status..."
@@ -823,20 +937,38 @@ aria-label={
               onChange={(event) => handleSearchChange(event.target.value)}
             />
           </label>
-          <button type="button" className="btn btn-neutral" onClick={() => setIsExportModalOpen(true)}>
-             <i className="bi bi-file-earmark-excel" aria-hidden="true" /> Export Excel
-          </button>
-          {isHomeLeave && (
-            <FlexibleButton
+          <div className="bookings-toolbar__actions">
+            <button
               type="button"
-              permission="home.leaves"
-              className="btn btn-primary"
-              onClick={openCreateHomeLeave}
+              className="btn btn-neutral"
+              onClick={() => setIsExportModalOpen(true)}
             >
-              <i className="bi bi-plus-lg" aria-hidden="true" /> Create Home Leave
-            </FlexibleButton>
-          )}
-        
+              <i className="bi bi-file-earmark-excel" aria-hidden="true" />{" "}
+              Export Tab
+            </button>
+            <button
+              type="button"
+              className="btn btn-neutral"
+              onClick={() => setIsExportAllOpen(true)}
+            >
+              <i
+                className="bi bi-file-earmark-spreadsheet"
+                aria-hidden="true"
+              />{" "}
+              Export All Tabs
+            </button>
+            {isHomeLeave && (
+              <FlexibleButton
+                type="button"
+                permission="home.leaves"
+                className="btn btn-primary"
+                onClick={openCreateHomeLeave}
+              >
+                <i className="bi bi-plus-lg" aria-hidden="true" /> Create Home
+                Leave
+              </FlexibleButton>
+            )}
+          </div>
         </div>
 
         {/* TABLE CARD */}
@@ -848,12 +980,16 @@ aria-label={
           )}
           {overdueArrivalCount > 0 && (
             <div className="frontdesk-overdue-alert" role="alert">
-              {overdueArrivalCount} arrival{overdueArrivalCount === 1 ? " has" : "s have"} passed the start date
+              {overdueArrivalCount} arrival
+              {overdueArrivalCount === 1 ? " has" : "s have"} passed the start
+              date
             </div>
           )}
           {overdueDepartureCount > 0 && (
             <div className="frontdesk-overdue-alert" role="alert">
-              {overdueDepartureCount} departure{overdueDepartureCount === 1 ? " has" : "s have"} passed the end date
+              {overdueDepartureCount} departure
+              {overdueDepartureCount === 1 ? " has" : "s have"} passed the end
+              date
             </div>
           )}
           <div className="office-table-wrapper">
@@ -871,7 +1007,10 @@ aria-label={
                           onClick={() => handleSort("booking_id")}
                         >
                           Booking ID
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -882,7 +1021,10 @@ aria-label={
                           onClick={() => handleSort("guest")}
                         >
                           Name
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -893,7 +1035,10 @@ aria-label={
                           onClick={() => handleSort("room")}
                         >
                           Room
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -904,7 +1049,10 @@ aria-label={
                           onClick={() => handleSort("started_at")}
                         >
                           Leave Started
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -915,7 +1063,10 @@ aria-label={
                           onClick={() => handleSort("reason")}
                         >
                           Reason
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -926,7 +1077,10 @@ aria-label={
                           onClick={() => handleSort("status")}
                         >
                           Status
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -941,7 +1095,10 @@ aria-label={
                           onClick={() => handleSort("room")}
                         >
                           Room
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -952,7 +1109,10 @@ aria-label={
                           onClick={() => handleSort("guest")}
                         >
                           Guest
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -963,7 +1123,10 @@ aria-label={
                           onClick={() => handleSort("gender")}
                         >
                           Gender
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -974,7 +1137,10 @@ aria-label={
                           onClick={() => handleSort("country")}
                         >
                           Country
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -985,7 +1151,10 @@ aria-label={
                           onClick={() => handleSort("dept")}
                         >
                           Department
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -996,7 +1165,10 @@ aria-label={
                           onClick={() => handleSort("meal_type")}
                         >
                           Meal Type
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -1009,7 +1181,10 @@ aria-label={
                           onClick={() => handleSort("started_at")}
                         >
                           Start Date
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -1020,7 +1195,10 @@ aria-label={
                           onClick={() => handleSort("ended_at")}
                         >
                           End Date
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
 
@@ -1031,11 +1209,12 @@ aria-label={
                           onClick={() => handleSort("status")}
                         >
                           Current Status
-                          <i className="bi bi-sort-alpha-down" aria-hidden="true" />
+                          <i
+                            className="bi bi-sort-alpha-down"
+                            aria-hidden="true"
+                          />
                         </button>
                       </th>
-
-                      
 
                       <th>Action</th>
                     </>
@@ -1045,9 +1224,17 @@ aria-label={
 
               <tbody>
                 {error ? (
-                  <tr><td colSpan={isHomeLeave ? "8" : "13"} className="muted">{error}</td></tr>
+                  <tr>
+                    <td colSpan={isHomeLeave ? "8" : "13"} className="muted">
+                      {error}
+                    </td>
+                  </tr>
                 ) : isLoading ? (
-                  <tr><td colSpan={isHomeLeave ? "8" : "13"} className="muted">Loading {activeSegment.label.toLowerCase()}...</td></tr>
+                  <tr>
+                    <td colSpan={isHomeLeave ? "8" : "13"} className="muted">
+                      Loading {activeSegment.label.toLowerCase()}...
+                    </td>
+                  </tr>
                 ) : pagedBookings.length === 0 ? (
                   <tr>
                     <td colSpan={isHomeLeave ? "8" : "13"} className="muted">
@@ -1057,14 +1244,16 @@ aria-label={
                 ) : (
                   pagedBookings.map((booking, index) => (
                     <tr
-                      key={
-                        isHomeLeave
-                          ? booking.booking_id
-                          : booking.id
-                      }
+                      key={isHomeLeave ? booking.booking_id : booking.id}
                       className={
-                        (segment === "arrival" && isCurrentRange && booking.started_at && booking.started_at < getTodayKey()) ||
-                        (segment === "departure" && isCurrentRange && booking.ended_at && booking.ended_at < getTodayKey())
+                        (segment === "arrival" &&
+                          isCurrentRange &&
+                          booking.started_at &&
+                          booking.started_at < getTodayKey()) ||
+                        (segment === "departure" &&
+                          isCurrentRange &&
+                          booking.ended_at &&
+                          booking.ended_at < getTodayKey())
                           ? "frontdesk-row--overdue"
                           : ""
                       }
@@ -1080,7 +1269,6 @@ aria-label={
                           </td>
 
                           <td>{booking.name || "-"}</td>
-
                           <td>{booking.room || "-"}</td>
 
                           <td>{booking.started_at || "-"}</td>
@@ -1094,7 +1282,11 @@ aria-label={
                               label="home leave"
                               rowLabel={booking.name}
                               onView={() => setViewingBookingId(booking.id)}
-                              actions={isCurrentRange ? getHomeLeaveRowActions(booking) : []}
+                              actions={
+                                isCurrentRange
+                                  ? getHomeLeaveRowActions(booking)
+                                  : []
+                              }
                               permission={null}
                             />
                           </td>
@@ -1129,14 +1321,16 @@ aria-label={
                             </span>
                           </td>
 
-                         
-
                           <td>
                             <TableRowActions
                               label="booking"
                               rowLabel={booking.guest?.name}
                               onView={() => setViewingBookingId(booking.id)}
-                              actions={isCurrentRange ? getBookingRowActions(booking) : []}
+                              actions={
+                                isCurrentRange
+                                  ? getBookingRowActions(booking)
+                                  : []
+                              }
                               permission={null}
                             />
                           </td>
@@ -1229,7 +1423,9 @@ aria-label={
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="modal__header">
-              <h2 className="modal__title" id="cancel-booking-title">Cancel booking</h2>
+              <h2 className="modal__title" id="cancel-booking-title">
+                Cancel booking
+              </h2>
               <button
                 type="button"
                 className="modal__close"
@@ -1241,7 +1437,9 @@ aria-label={
               </button>
             </div>
             <p className="modal__message">
-              Cancel the booking for {cancellingBooking.guest?.name || "this resident"}? This cannot be undone.
+              Cancel the booking for{" "}
+              {cancellingBooking.guest?.name || "this resident"}? This cannot be
+              undone.
             </p>
             <div className="form-stack">
               <label className="form-field">
@@ -1269,7 +1467,11 @@ aria-label={
               >
                 Keep Booking
               </button>
-              <button type="submit" className="btn btn-danger" disabled={isSavingAction}>
+              <button
+                type="submit"
+                className="btn btn-danger"
+                disabled={isSavingAction}
+              >
                 {isSavingAction ? "Cancelling..." : "Cancel Booking"}
               </button>
             </div>
@@ -1283,7 +1485,9 @@ aria-label={
           message={`Check out ${checkingOutBooking.guest?.name || "this resident"}? This cannot be undone.`}
           confirmLabel="Check Out"
           onClose={() => setCheckingOutBooking(null)}
-          onConfirm={() => performBookingAction(checkingOutBooking, "check-out")}
+          onConfirm={() =>
+            performBookingAction(checkingOutBooking, "check-out")
+          }
         />
       )}
 
@@ -1305,7 +1509,10 @@ aria-label={
             if (!isSavingAction) setCheckingInBooking(null);
           }}
           onConfirm={async () => {
-            const succeeded = await performBookingAction(checkingInBooking, "check-in");
+            const succeeded = await performBookingAction(
+              checkingInBooking,
+              "check-in",
+            );
             if (succeeded) setCheckingInBooking(null);
           }}
         />
@@ -1325,7 +1532,9 @@ aria-label={
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="modal__header">
-              <h2 className="modal__title" id="extend-booking-title">Extend Stay</h2>
+              <h2 className="modal__title" id="extend-booking-title">
+                Extend Stay
+              </h2>
               <button
                 type="button"
                 className="modal__close"
@@ -1337,7 +1546,8 @@ aria-label={
               </button>
             </div>
             <p className="modal__message">
-              Choose a new end date for {extendingRow.guest?.name || "this booking"}.
+              Choose a new end date for{" "}
+              {extendingRow.guest?.name || "this booking"}.
             </p>
             <label className="frontdesk-date">
               <span>New end date</span>
@@ -1351,18 +1561,28 @@ aria-label={
             </label>
             {actionError && <p role="alert">{actionError}</p>}
             <div className="modal__actions">
-              <button type="button" className="btn btn-neutral" onClick={() => setExtendingRow(null)} disabled={isSavingAction}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={isSavingAction}>{isSavingAction ? "Saving..." : "Extend Stay"}</button>
+              <button
+                type="button"
+                className="btn btn-neutral"
+                onClick={() => setExtendingRow(null)}
+                disabled={isSavingAction}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={isSavingAction}
+              >
+                {isSavingAction ? "Saving..." : "Extend Stay"}
+              </button>
             </div>
           </form>
         </div>
       )}
 
       {isHomeLeaveModalOpen && (
-        <div
-          className="modal-overlay"
-          onMouseDown={closeHomeLeaveModal}
-        >
+        <div className="modal-overlay" onMouseDown={closeHomeLeaveModal}>
           <form
             className="modal"
             role="dialog"
@@ -1412,7 +1632,8 @@ aria-label={
                     </option>
                     {homeLeaveBookings.map((booking) => (
                       <option key={booking.id} value={booking.id}>
-                        {booking.bookingNumber} - {booking.name} ({booking.room})
+                        {booking.bookingNumber} - {booking.name} ({booking.room}
+                        )
                       </option>
                     ))}
                   </select>
@@ -1424,7 +1645,9 @@ aria-label={
                   type="date"
                   required
                   value={homeLeaveStartedAt}
-                  onChange={(event) => setHomeLeaveStartedAt(event.target.value)}
+                  onChange={(event) =>
+                    setHomeLeaveStartedAt(event.target.value)
+                  }
                 />
               </label>
               <label className="form-field">
@@ -1439,8 +1662,19 @@ aria-label={
             </div>
             {actionError && <p role="alert">{actionError}</p>}
             <div className="modal__actions">
-              <button type="button" className="btn btn-neutral" onClick={closeHomeLeaveModal} disabled={isSavingAction}>Cancel</button>
-              <button type="submit" className="btn btn-primary" disabled={isSavingAction}>
+              <button
+                type="button"
+                className="btn btn-neutral"
+                onClick={closeHomeLeaveModal}
+                disabled={isSavingAction}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={isSavingAction}
+              >
                 {isSavingAction
                   ? "Saving..."
                   : homeLeaveRow
@@ -1452,9 +1686,15 @@ aria-label={
         </div>
       )}
 
-      {actionError && !extendingRow && !isHomeLeaveModalOpen && !checkingInBooking && !cancellingBooking && (
-        <div className="error-message" role="alert">{actionError}</div>
-      )}
+      {actionError &&
+        !extendingRow &&
+        !isHomeLeaveModalOpen &&
+        !checkingInBooking &&
+        !cancellingBooking && (
+          <div className="error-message" role="alert">
+            {actionError}
+          </div>
+        )}
       {isExportModalOpen && (
         <ExportModal
           title={`Export ${activeSegment?.label || "Bookings"}`}
@@ -1463,8 +1703,28 @@ aria-label={
           entityLabel="bookings"
           filterFields={EXPORT_FILTER_FIELDS}
           initialFilters={{ search }}
-          extraParams={{ frontdeskTab: segment, startDate, endDate, frontdeskHistory: isCurrentRange ? "false" : "true" }}
+          extraParams={{
+            frontdeskTab: segment,
+            startDate,
+            endDate,
+            frontdeskHistory: isCurrentRange ? "false" : "true",
+          }}
           onClose={() => setIsExportModalOpen(false)}
+        />
+      )}
+      {isExportAllOpen && (
+        <ExportModal
+          title={`Export All Tabs - ${selectedRangeLabel}`}
+          endpoint="/api/booking/frontdesk/export"
+          filename={exportAllFilename}
+          entityLabel="front desk records"
+          showModeSelector={false}
+          extraParams={{
+            startDate,
+            endDate,
+            frontdeskHistory: isCurrentRange ? "false" : "true",
+          }}
+          onClose={() => setIsExportAllOpen(false)}
         />
       )}
     </MainLayout>
