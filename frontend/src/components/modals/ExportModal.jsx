@@ -13,7 +13,11 @@ function buildInitialFilters(filterFields, initialFilters) {
     values[field.name] =
       provided !== undefined
         ? field.type === "checkboxes"
-          ? (Array.isArray(provided) ? provided : provided ? [provided] : [])
+          ? Array.isArray(provided)
+            ? provided
+            : provided
+              ? [provided]
+              : []
           : provided
         : (field.defaultValue ?? (field.type === "checkboxes" ? [] : ""));
 
@@ -61,7 +65,6 @@ function SearchableFilterSelect({ field, value, onChange, disabled }) {
     <>
       <div className="form-field__search">
         <i className="bi bi-search" aria-hidden="true" />
-
         <input
           type="search"
           value={query}
@@ -80,7 +83,6 @@ function SearchableFilterSelect({ field, value, onChange, disabled }) {
         {field.placeholderOption && (
           <option value="">{field.placeholderOption}</option>
         )}
-
         {visibleOptions.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -99,12 +101,13 @@ export default function ExportModal({
   filterFields = [],
   initialFilters = {},
   extraParams = {},
+  showModeSelector = true,
   onClose,
   onExported,
 }) {
   const [mode, setMode] = useState("all");
   const [filters, setFilters] = useState(() =>
-    buildInitialFilters(filterFields, initialFilters)
+    buildInitialFilters(filterFields, initialFilters),
   );
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
@@ -114,12 +117,13 @@ export default function ExportModal({
     () =>
       filterFields.filter((field) => {
         const value = filters[field.name];
-
         return Array.isArray(value)
           ? value.length > 0
-          : value !== undefined && value !== null && String(value).trim() !== "";
+          : value !== undefined &&
+              value !== null &&
+              String(value).trim() !== "";
       }).length,
-    [filterFields, filters]
+    [filterFields, filters],
   );
 
   const handleModeChange = (nextMode) => {
@@ -136,36 +140,29 @@ export default function ExportModal({
 
   const handleExport = async (event) => {
     event.preventDefault();
-
     if (exporting) return;
-
     if (mode === "filtered" && activeFilterCount === 0) {
       setError("Set at least one filter or choose all data.");
       return;
     }
-
     const params = new URLSearchParams();
-
     Object.entries(extraParams).forEach(([name, value]) => {
       if (value !== undefined && value !== null && String(value).trim()) {
         params.set(name, String(value));
       }
     });
-
     if (mode === "filtered") {
       for (const field of filterFields) {
         const value = filters[field.name];
-
         if (value === undefined || value === null) continue;
-
-        const text = Array.isArray(value) ? value.filter(Boolean).join(",") : String(value).trim();
-
+        const text = Array.isArray(value)
+          ? value.filter(Boolean).join(",")
+          : String(value).trim();
         if (text) {
           params.set(field.name, text);
         }
       }
     }
-
     const query = params.toString();
 
     setExporting(true);
@@ -173,17 +170,14 @@ export default function ExportModal({
     setDone(false);
 
     try {
-      const blob = await apiRequest(
-        `${endpoint}${query ? `?${query}` : ""}`,
-        {
-          method: "GET",
-          responseType: "blob",
-        }
-      );
+      const blob = await apiRequest(`${endpoint}${query ? `?${query}` : ""}`, {
+        method: "GET",
+        responseType: "blob",
+      });
 
       downloadBlob(
         blob,
-        typeof filename === "function" ? filename() : filename
+        typeof filename === "function" ? filename() : filename,
       );
 
       setDone(true);
@@ -218,42 +212,44 @@ export default function ExportModal({
         </div>
 
         <form className="modal__form" onSubmit={handleExport}>
-          <div className="modal__section">
-            <p className="modal__section-title">Export range</p>
+          {showModeSelector && (
+            <div className="modal__section">
+              <p className="modal__section-title">Export range</p>
+              <div
+                className="modal__options"
+                role="group"
+                aria-label="Export range"
+              >
+                {MODES.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={mode === option.id}
+                    className={`modal__option ${mode === option.id ? "is-active" : ""}`}
+                    onClick={() => handleModeChange(option.id)}
+                    disabled={exporting}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
 
-            <div
-              className="modal__options"
-              role="group"
-              aria-label="Export range"
-            >
-              {MODES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={mode === option.id}
-                  className={`modal__option ${mode === option.id ? "is-active" : ""}`}
-                  onClick={() => handleModeChange(option.id)}
-                  disabled={exporting}
-                >
-                  {option.label}
-                </button>
-              ))}
+              <span className="import-template__hint">
+                {mode === "all"
+                  ? `Export every ${entityLabel} you can access.`
+                  : "Export only records matching the filters below."}
+              </span>
             </div>
+          )}
 
-            <span className="import-template__hint">
-              {mode === "all"
-                ? `Export every ${entityLabel} you can access.`
-                : "Export only records matching the filters below."}
-            </span>
-          </div>
-
-          {mode === "filtered" && (
+          {showModeSelector && mode === "filtered" && (
             <div className="modal__section">
               <p className="modal__section-title">Filters</p>
 
               {filterFields.map((field) => {
                 const Wrapper =
-                  (field.type === "select" && field.searchable) || field.type === "checkboxes"
+                  (field.type === "select" && field.searchable) ||
+                  field.type === "checkboxes"
                     ? "div"
                     : "label";
 
@@ -262,20 +258,31 @@ export default function ExportModal({
                     <span>{field.label}</span>
 
                     {field.type === "checkboxes" ? (
-                      <div className="export-status-options" role="group" aria-label={field.label}>
+                      <div
+                        className="export-status-options"
+                        role="group"
+                        aria-label={field.label}
+                      >
                         {(field.options ?? []).map((option) => {
                           const selected = filters[field.name] ?? [];
                           return (
-                            <label key={option.value} className="modal__checkbox">
+                            <label
+                              key={option.value}
+                              className="modal__checkbox"
+                            >
                               <input
                                 type="checkbox"
                                 checked={selected.includes(option.value)}
-                                onChange={(event) => handleFilterChange(
-                                  field.name,
-                                  event.target.checked
-                                    ? [...selected, option.value]
-                                    : selected.filter((value) => value !== option.value),
-                                )}
+                                onChange={(event) =>
+                                  handleFilterChange(
+                                    field.name,
+                                    event.target.checked
+                                      ? [...selected, option.value]
+                                      : selected.filter(
+                                          (value) => value !== option.value,
+                                        ),
+                                  )
+                                }
                                 disabled={exporting}
                               />
                               <span>{option.label}</span>
@@ -332,7 +339,10 @@ export default function ExportModal({
           )}
 
           {done && (
-            <div className="import-message import-message--success" role="status">
+            <div
+              className="import-message import-message--success"
+              role="status"
+            >
               Export downloaded successfully.
             </div>
           )}
