@@ -135,6 +135,155 @@ function getHistoricalFrontDeskTabFilter(
   }
 }
 
+const FRONT_DESK_EXPORT_TABS = [
+  { id: "arrival", sheet: "Arrival" },
+  { id: "in-house", sheet: "In House" },
+  { id: "home_leave", sheet: "Home Leave" },
+  { id: "near-end", sheet: "Near End Date" },
+  { id: "departure", sheet: "Departure" },
+] as const;
+
+function getFrontDeskTabExportFilters(
+  tab: string,
+  start: Date,
+  end: Date,
+  history: boolean,
+): Prisma.BookingWhereInput[] {
+  if (history) {
+    const historical = getHistoricalFrontDeskTabFilter(tab, start, end);
+    return historical ? [historical] : [];
+  }
+
+  switch (tab) {
+    case "arrival":
+      return [
+        { status: BookingStatus.CONFIRMED },
+        { startedAt: { gte: start, lt: end } },
+      ];
+    case "in-house":
+      return [{ status: BookingStatus.IN_HOUSE }];
+    case "home_leave":
+      return [
+        { status: BookingStatus.HOME_LEAVE },
+        { startedAt: { lt: end } },
+        { endedAt: { gte: start } },
+      ];
+    case "near-end": {
+      const todayStart = getSiteDateRange(
+        new Date().toISOString().slice(0, 10),
+      )!.start;
+      const threeDaysLater = new Date(todayStart);
+      threeDaysLater.setUTCDate(threeDaysLater.getUTCDate() + 3);
+      return [
+        { status: { in: IN_HOUSE_STATUSES } },
+        { endedAt: { gte: start, lt: threeDaysLater } },
+      ];
+    }
+    case "departure":
+      return [
+        { status: { in: IN_HOUSE_STATUSES } },
+        { endedAt: { lt: end } },
+      ];
+    default:
+      return [];
+  }
+}
+
+const BOOKING_EXPORT_INCLUDE = {
+  resident: {
+    select: {
+      fullName: true,
+      phone: true,
+      user: { select: { email: true } },
+      nationality: true,
+      mealType: true,
+      gender: true,
+      company: true,
+      department: true,
+      title: true,
+    },
+  },
+  bed: { include: { room: { select: { name: true } } } },
+} satisfies Prisma.BookingInclude;
+
+type BookingExportRecord = Prisma.BookingGetPayload<{
+  include: typeof BOOKING_EXPORT_INCLUDE;
+}>;
+
+const BOOKING_EXPORT_HEADERS = [
+  "Booking ID",
+  "Room",
+  "Bed",
+  "Booking Status",
+  "Resident Name",
+  "Email",
+  "Phone",
+  "Nationality",
+  "Meal Type",
+  "Gender",
+  "Company",
+  "Department",
+  "Title",
+  "Start Date",
+  "End Date",
+  "Checked In At",
+  "Checked Out At",
+];
+
+const BOOKING_EXPORT_COLUMNS = [
+  { wch: 20 },
+  { wch: 20 },
+  { wch: 18 },
+  { wch: 18 },
+  { wch: 28 },
+  { wch: 28 },
+  { wch: 18 },
+  { wch: 20 },
+  { wch: 14 },
+  { wch: 12 },
+  { wch: 24 },
+  { wch: 20 },
+  { wch: 20 },
+  { wch: 14 },
+  { wch: 14 },
+  { wch: 22 },
+  { wch: 22 },
+];
+
+function buildBookingExportRows(bookings: BookingExportRecord[]) {
+  return bookings.map((booking) => ({
+    "Booking ID": booking.bookingNumber,
+    Room: booking.bed.room.name,
+    Bed: booking.bed.name,
+    "Booking Status": booking.status,
+    "Resident Name": booking.resident.fullName,
+    Email: booking.resident.user.email,
+    Phone: booking.resident.phone,
+    Nationality: booking.resident.nationality ?? "",
+    "Meal Type": booking.resident.mealType,
+    Gender: booking.resident.gender,
+    Company: booking.resident.company ?? "",
+    Department: booking.resident.department,
+    Title: booking.resident.title ?? "",
+    "Start Date": formatTimestapWithoutHours(booking.startedAt),
+    "End Date": formatTimestapWithoutHours(booking.endedAt),
+    "Checked In At": formatTimestamp(booking.checkedInAt),
+    "Checked Out At": formatTimestamp(booking.checkedOutAt),
+  }));
+}
+
+function appendBookingExportSheet(
+  workbook: XLSX.WorkBook,
+  sheetName: string,
+  bookings: BookingExportRecord[],
+): void {
+  const worksheet = XLSX.utils.json_to_sheet(buildBookingExportRows(bookings), {
+    header: BOOKING_EXPORT_HEADERS,
+  });
+  worksheet["!cols"] = BOOKING_EXPORT_COLUMNS;
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+}
+
 const BOOKING_SORT_KEYS = new Set([
   "booking_id",
   "room",
@@ -789,52 +938,14 @@ export async function exportBookingsToExcel(
     }
     const tabFilters: Prisma.BookingWhereInput[] = [];
     if (frontdeskTab && frontdeskRange) {
-      const { start, end } = frontdeskRange;
-      switch (frontdeskTab) {
-        case "arrival":
-          if (req.query.frontdeskHistory === "true") {
-            tabFilters.push(getHistoricalFrontDeskTabFilter("arrival", start, end)!);
-          } else {
-            tabFilters.push({ status: BookingStatus.CONFIRMED }, { startedAt: { gte: start, lt: end } });
-          }
-          break;
-        case "in-house":
-          tabFilters.push(req.query.frontdeskHistory === "true"
-            ? getHistoricalFrontDeskTabFilter("in-house", start, end)!
-            : { status: BookingStatus.IN_HOUSE });
-          break;
-        case "home_leave":
-          if (req.query.frontdeskHistory === "true") {
-            tabFilters.push(getHistoricalFrontDeskTabFilter("home_leave", start, end)!);
-          } else {
-            tabFilters.push(
-              { status: BookingStatus.HOME_LEAVE },
-              { startedAt: { lt: end } },
-              { endedAt: { gte: start } },
-            );
-          }
-          break;
-        case "near-end": {
-          if (req.query.frontdeskHistory === "true") {
-            tabFilters.push(getHistoricalFrontDeskTabFilter("near-end", start, end)!);
-          } else {
-            const todayStart = getSiteDateRange(
-              new Date().toISOString().slice(0, 10),
-            )!.start;
-            const threeDaysLater = new Date(todayStart);
-            threeDaysLater.setUTCDate(threeDaysLater.getUTCDate() + 3);
-            tabFilters.push({ status: { in: IN_HOUSE_STATUSES } }, { endedAt: { gte: start, lt: threeDaysLater } });
-          }
-          break;
-        }
-        case "departure":
-          if (req.query.frontdeskHistory === "true") {
-            tabFilters.push(getHistoricalFrontDeskTabFilter("departure", start, end)!);
-          } else {
-            tabFilters.push({ status: { in: IN_HOUSE_STATUSES } }, { endedAt: { lt: end } });
-          }
-          break;
-      }
+      tabFilters.push(
+        ...getFrontDeskTabExportFilters(
+          frontdeskTab,
+          frontdeskRange.start,
+          frontdeskRange.end,
+          req.query.frontdeskHistory === "true",
+        ),
+      );
     }
     const siteFilter: Prisma.BookingWhereInput = requestedSiteId
       ? {
@@ -924,22 +1035,7 @@ export async function exportBookingsToExcel(
 
     const bookings = await prisma.booking.findMany({
       where: { AND: andFilters },
-      include: {
-        resident: {
-          select: {
-            fullName: true,
-            phone: true,
-            user: { select: { email: true } },
-            nationality: true,
-            mealType: true,
-            gender: true,
-            company: true,
-            department: true,
-            title: true,
-          },
-        },
-        bed: { include: { room: { select: { name: true } } } },
-      },
+      include: BOOKING_EXPORT_INCLUDE,
       orderBy: [{ createdAt: "desc" }, { startedAt: "asc" }],
     });
 
@@ -948,34 +1044,8 @@ export async function exportBookingsToExcel(
       return;
     }
 
-    const rows = bookings.map((booking) => ({
-      "Booking ID": booking.bookingNumber,
-      "Room": booking.bed.room.name,
-      "Bed": booking.bed.name,
-      "Booking Status": booking.status,
-      "Resident Name": booking.resident.fullName,
-      "Email": booking.resident.user.email,
-      "Phone": booking.resident.phone,
-      
-      Nationality: booking.resident.nationality ?? "",
-      "Meal Type": booking.resident.mealType,
-      Gender: booking.resident.gender,
-      Company: booking.resident.company ?? "",
-      Department: booking.resident.department,
-      Title: booking.resident.title ?? "",
-      "Start Date": formatTimestapWithoutHours(booking.startedAt),
-      "End Date": formatTimestapWithoutHours(booking.endedAt),
-      "Checked In At": formatTimestamp(booking.checkedInAt),
-      "Checked Out At": formatTimestamp(booking.checkedOutAt),
-    }));
-
     const workbook = XLSX.utils.book_new();
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    worksheet["!cols"] = [
-      { wch: 20 }, { wch: 20 }, { wch: 18 }, { wch: 28 }, { wch: 20 },
-      { wch: 18 }, { wch: 14 }, { wch: 25 }, { wch: 20 }, { wch: 24 }, { wch: 24 },
-    ];
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Bookings");
+    appendBookingExportSheet(workbook, "Bookings", bookings);
     const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
     const filename = `bookings-${new Date().toISOString().slice(0, 10)}.xlsx`;
 
@@ -1001,6 +1071,95 @@ export async function exportBookingsToExcel(
     if (res.headersSent) return;
 
     sendError(res, 500, "Failed to export bookings.");
+  }
+}
+
+export async function exportFrontDeskToExcel(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  const actor = await getActorOrRespond(req, res);
+  if (!actor) return;
+
+  try {
+    const getParam = (name: string) =>
+      typeof req.query[name] === "string"
+        ? (req.query[name] as string).trim()
+        : "";
+
+    const today = new Date().toISOString().slice(0, 10);
+    const dateParam = getParam("date");
+    const startValue = getParam("startDate") || dateParam || today;
+    const endValue = getParam("endDate") || dateParam || today;
+    const startRange = getSiteDateRange(startValue);
+    const endRange = getSiteDateRange(endValue);
+
+    if (!startRange || !endRange || startRange.start > endRange.start) {
+      sendError(res, 400, "Invalid frontdesk date range. Use YYYY-MM-DD and ensure start is on or before end.");
+      return;
+    }
+
+    const history = req.query.frontdeskHistory === "true";
+    const tabs = await Promise.all(
+      FRONT_DESK_EXPORT_TABS.map(async (tab) => ({
+        ...tab,
+        bookings: await prisma.booking.findMany({
+          where: {
+            AND: [
+              getSiteBookingFilter(actor),
+              ...getFrontDeskTabExportFilters(
+                tab.id,
+                startRange.start,
+                endRange.end,
+                history,
+              ),
+            ],
+          },
+          include: BOOKING_EXPORT_INCLUDE,
+          orderBy: [{ createdAt: "desc" }, { startedAt: "asc" }],
+        }),
+      })),
+    );
+
+    const total = tabs.reduce((sum, tab) => sum + tab.bookings.length, 0);
+    if (total === 0) {
+      sendError(res, 400, "No front desk data matches the selected date. Nothing to export.");
+      return;
+    }
+
+    const workbook = XLSX.utils.book_new();
+    tabs.forEach((tab) => {
+      appendBookingExportSheet(workbook, tab.sheet, tab.bookings);
+    });
+
+    const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+    const rangeLabel = startValue === endValue
+      ? startValue
+      : `${startValue}-to-${endValue}`;
+    const filename = `frontdesk-${rangeLabel}.xlsx`;
+
+    await notifyActor(req, {
+      title: "Front desk data export successfully",
+      message: `${total} records exported across ${tabs.length} tabs`,
+      type: "SUCCESS",
+    });
+    await auditActor(req, actor, {
+      action: "Export",
+      resource: "booking",
+      description: `Exported ${total} front desk records across ${tabs.length} tabs for ${rangeLabel}.`,
+    });
+
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+
+    res.status(200).send(buffer);
+  } catch (error) {
+    console.error("Export front desk error:", error);
+
+    if (res.headersSent) return;
+
+    sendError(res, 500, "Failed to export front desk data.");
   }
 }
 
