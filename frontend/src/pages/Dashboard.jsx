@@ -27,8 +27,8 @@ export default function Dashboard() {
   const [endDate, setEndDate] = useState(today);
   const [trendPeriod, setTrendPeriod] = useState("daily");
   const [statusDate, setStatusDate] = useState(today);
-  const [bedLocation, setBedLocation] = useState("");
-  const [bedFloor, setBedFloor] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [floorId, setFloorId] = useState("");
   const [activityDate, setActivityDate] = useState(today);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -36,10 +36,12 @@ export default function Dashboard() {
 
   useEffect(() => {
     const params = new URLSearchParams({ startDate, endDate, statusDate, activityDate, trendPeriod });
+    if (locationId) params.set("locationId", locationId);
+    if (floorId) params.set("floorId", floorId);
     apiRequest(`/api/dashboard?${params}`)
       .then((result) => { setData(result); setError(""); })
       .catch((requestError) => setError(requestError.message || "Failed to load dashboard data."));
-  }, [startDate, endDate, statusDate, activityDate, trendPeriod]);
+  }, [startDate, endDate, statusDate, activityDate, trendPeriod, locationId, floorId]);
 
   const sharedOptions = useMemo(() => ({
     responsive: true,
@@ -65,13 +67,12 @@ export default function Dashboard() {
   }), [sharedOptions]);
   const pieOptions = useMemo(() => ({ ...sharedOptions, plugins: { ...sharedOptions.plugins, legend: { ...sharedOptions.plugins.legend, position: "bottom" } } }), [sharedOptions]);
 
-  const bedLocations = useMemo(() => [...new Map((data?.bedStatusSnapshot ?? []).map((bed) => [bed.locationId, { id: bed.locationId, name: bed.locationName }])).values()].sort((a, b) => a.name.localeCompare(b.name)), [data]);
-  const bedFloors = useMemo(() => [...new Map((data?.bedStatusSnapshot ?? []).filter((bed) => !bedLocation || bed.locationId === bedLocation).map((bed) => [bed.floorId, { id: bed.floorId, name: bed.floorName }])).values()].sort((a, b) => a.name.localeCompare(b.name)), [data, bedLocation]);
-  const filteredBedStatuses = useMemo(() => {
-    const counts = Object.fromEntries((data?.bedStatuses ?? []).map(({ status }) => [status, 0]));
-    (data?.bedStatusSnapshot ?? []).filter((bed) => (!bedLocation || bed.locationId === bedLocation) && (!bedFloor || bed.floorId === bedFloor)).forEach((bed) => { counts[bed.status] += 1; });
-    return Object.entries(counts).map(([status, count]) => ({ status, count }));
-  }, [data, bedLocation, bedFloor]);
+  const locations = useMemo(() => data?.locations ?? [], [data]);
+  const floors = useMemo(() => (locationId ? locations.filter((location) => location.id === locationId) : locations)
+    .flatMap((location) => location.floors.map((floor) => ({
+      id: floor.id,
+      name: locationId ? floor.name : `${location.name} - ${floor.name}`,
+    }))), [locations, locationId]);
 
   const changeTrendPeriod = (period) => {
     const end = new Date(`${today}T00:00:00.000Z`);
@@ -113,9 +114,9 @@ export default function Dashboard() {
     datasets: [{ label: "Occupancy", data: data?.trend.map((item) => item.occupancyRate) ?? [], borderColor: chartColors.primary, backgroundColor: chartColors.primaryFade, fill: true, tension: 0.25, borderWidth: 2, pointRadius: 3 }],
   }), [data]);
   const bedData = useMemo(() => ({
-    labels: filteredBedStatuses.map((item) => item.status),
-    datasets: [{ label: "Beds", data: filteredBedStatuses.map((item) => item.count), backgroundColor: [chartColors.primary, chartColors.primaryMid, chartColors.primarySoft, chartColors.brandSoft, chartColors.muted], borderRadius: 4, maxBarThickness: 46 }],
-  }), [filteredBedStatuses]);
+    labels: data?.bedStatuses.map((item) => item.status) ?? [],
+    datasets: [{ label: "Beds", data: data?.bedStatuses.map((item) => item.count) ?? [], backgroundColor: [chartColors.primary, chartColors.primaryMid, chartColors.primarySoft, chartColors.brandSoft, chartColors.muted], borderRadius: 4, maxBarThickness: 46 }],
+  }), [data]);
   const bookingData = useMemo(() => ({
     labels: data?.bookingStatuses.map((item) => item.status.replaceAll("_", " ")) ?? [],
     datasets: [{ label: "Bookings", data: data?.bookingStatuses.map((item) => item.count) ?? [], backgroundColor: [chartColors.primary, chartColors.primaryMid, chartColors.primarySoft, chartColors.muted, chartColors.brandSoft], borderColor: "#ffffff", borderWidth: 2 }],
@@ -143,6 +144,10 @@ export default function Dashboard() {
             <h1 className="dashboard-header__title">Dashboard</h1>
             <p className="dashboard-header__subtitle">Room and bed occupancy overview</p>
           </div>
+          <div className="dashboard-date-filters">
+            <label className="calendar-date-filter"><span>Location</span><select value={locationId} onChange={(event) => { setLocationId(event.target.value); setFloorId(""); }}><option value="">All locations</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+            <label className="calendar-date-filter"><span>Floor</span><select value={floorId} onChange={(event) => setFloorId(event.target.value)}><option value="">All floors</option>{floors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}</select></label>
+          </div>
         </div>
 
         <div className="dashboard-kpis">
@@ -165,7 +170,7 @@ export default function Dashboard() {
             <div className="dashboard-chart__canvas">{data && <ChartCanvas type="pie" data={bookingData} options={pieOptions} />}</div>
           </section>
           <section className="dashboard-chart dashboard-chart--bed">
-            <div className="dashboard-chart__head"><div className="dashboard-chart__text"><h2 className="dashboard-chart__title">Bed Status</h2><p className="dashboard-chart__caption">Beds by status on the selected date</p></div><div className="dashboard-date-filters"><label className="calendar-date-filter"><span>Location</span><select value={bedLocation} onChange={(event) => { setBedLocation(event.target.value); setBedFloor(""); }}><option value="">All locations</option>{bedLocations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label><label className="calendar-date-filter"><span>Floor</span><select value={bedFloor} onChange={(event) => setBedFloor(event.target.value)}><option value="">All floors</option>{bedFloors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}</select></label><label className="calendar-date-filter"><span>Date</span><input type="date" value={statusDate} max={today} onChange={(event) => setStatusDate(event.target.value)} /></label></div></div>
+            <div className="dashboard-chart__head"><div className="dashboard-chart__text"><h2 className="dashboard-chart__title">Bed Status</h2><p className="dashboard-chart__caption">Beds by status on the selected date</p></div><div className="dashboard-date-filters"><label className="calendar-date-filter"><span>Date</span><input type="date" value={statusDate} max={today} onChange={(event) => setStatusDate(event.target.value)} /></label></div></div>
             <div className="dashboard-chart__canvas">{data && <ChartCanvas type="bar" data={bedData} options={barOptions} />}</div>
           </section>
           <section className="dashboard-chart dashboard-chart--activity">
