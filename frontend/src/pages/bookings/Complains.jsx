@@ -8,13 +8,15 @@ import ExportModal from "../../components/modals/ExportModal";
 
 const PAGE_SIZE = 10;
 
-const STATUS_OPTIONS = [
-  "OPEN",
-  "IN_PROGRESS",
-  "RESOLVED",
-  "CLOSED",
-  "REJECTED",
+const STATUS_TABS = [
+  { key: "OPEN", label: "Open" },
+  { key: "IN_PROGRESS", label: "In Progress" },
+  { key: "RESOLVED", label: "Resolved" },
+  { key: "CLOSED", label: "Closed" },
+  { key: "REJECTED", label: "Rejected" },
 ];
+
+const STATUS_OPTIONS = STATUS_TABS.map((tab) => tab.key);
 
 const PRIORITY_OPTIONS = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -26,7 +28,7 @@ export default function Complains() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [activeTab, setActiveTab] = useState("OPEN");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [complaints, setComplaints] = useState([]);
   const [unreadComplaintIds, setUnreadComplaintIds] = useState([]);
@@ -55,7 +57,6 @@ export default function Complains() {
       fetchComplaints({
         page: "1",
         limit: "100",
-        ...(statusFilter ? { status: statusFilter } : {}),
         ...(priorityFilter ? { priority: priorityFilter } : {}),
       })
         .then((result) => {
@@ -75,7 +76,7 @@ export default function Complains() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [statusFilter, priorityFilter]);
+  }, [priorityFilter]);
 
   const [sortConfig, setSortConfig] = useState({
     key: null,
@@ -94,27 +95,54 @@ export default function Complains() {
     setCurrentPage(1);
   };
 
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    setCurrentPage(1);
+  };
+
+  /*
+   * TAB COUNTS
+   */
+  const statusCounts = useMemo(() => {
+    const counts = {};
+
+    for (const status of STATUS_OPTIONS) {
+      counts[status] = 0;
+    }
+
+    for (const complain of complaints) {
+      if (counts[complain.status] !== undefined) {
+        counts[complain.status] += 1;
+      }
+    }
+
+    return counts;
+  }, [complaints]);
+
   /*
    * SEARCH
    */
   const filteredComplains = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return complaints;
+    return complaints.filter((complain) => {
+      if (complain.status !== activeTab) return false;
 
-    return complaints.filter((complain) =>
-      [
+      if (!query) return true;
+
+      return [
         complain.id,
+        complain.booking?.bookingNumber,
         complain.booking?.bed?.room?.name,
         complain.booking?.resident?.fullName,
         complain.category,
+        complain.priority,
         complain.createdAt,
-        
       ].some((value) =>
         (value || "").toString().toLowerCase().includes(query)
-      )
-    );
-  }, [complaints, search]);
+      );
+    });
+  }, [complaints, search, activeTab]);
 
   /*
    * SORT
@@ -128,8 +156,8 @@ export default function Complains() {
 
       switch (sortConfig.key) {
         case "complain_id":
-          aValue = a.id;
-          bValue = b.id;
+          aValue = a.booking?.bookingNumber;
+          bValue = b.booking?.bookingNumber;
           break;
 
         case "room":
@@ -147,9 +175,24 @@ export default function Complains() {
           bValue = b.category;
           break;
 
+        case "priority":
+          aValue = a.priority;
+          bValue = b.priority;
+          break;
+
+        case "assigned_to":
+          aValue = a.assignedTo?.name;
+          bValue = b.assignedTo?.name;
+          break;
+
         case "submitted_date":
           aValue = a.createdAt;
           bValue = b.createdAt;
+          break;
+
+        case "resolved_at":
+          aValue = a.resolvedAt;
+          bValue = b.resolvedAt;
           break;
 
         case "details":
@@ -210,11 +253,6 @@ export default function Complains() {
     setCurrentPage(1);
   };
 
-  const handleStatusFilterChange = (value) => {
-    setStatusFilter(value);
-    setCurrentPage(1);
-  };
-
   const handlePriorityFilterChange = (value) => {
     setPriorityFilter(value);
     setCurrentPage(1);
@@ -230,6 +268,16 @@ export default function Complains() {
   const formatDate = (value) => value
     ? new Date(value).toLocaleDateString("en-GB")
     : "-";
+
+  const showAssignedTo = ["IN_PROGRESS", "RESOLVED"].includes(activeTab);
+  const showResolvedAt = ["RESOLVED", "CLOSED"].includes(activeTab);
+  const showResolution = activeTab === "RESOLVED";
+
+  const columnCount =
+    7 +
+    (showAssignedTo ? 1 : 0) +
+    (showResolvedAt ? 1 : 0) +
+    (showResolution ? 1 : 0);
 
   return (
     <MainLayout>
@@ -269,26 +317,6 @@ export default function Complains() {
 
           <div className="bookings-toolbar__actions">
             <label className="calendar-date-filter">
-              <span>Status</span>
-
-              <select
-                aria-label="Filter complaints by status"
-                value={statusFilter}
-                onChange={(event) =>
-                  handleStatusFilterChange(event.target.value)
-                }
-              >
-                <option value="">All</option>
-
-                {STATUS_OPTIONS.map((status) => (
-                  <option key={status} value={status}>
-                    {formatStatus(status)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="calendar-date-filter">
               <span>Priority</span>
 
               <select
@@ -321,6 +349,33 @@ export default function Complains() {
 
         {/* TABLE CARD */}
         <section className="table-card content">
+          <div className="detail-card__head detail-card__head--tabs">
+            <div
+              className="detail-tabs"
+              role="tablist"
+              aria-label="Complaint status tabs"
+            >
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.key}
+                  className={`detail-tab ${
+                    activeTab === tab.key ? "is-active" : ""
+                  }`}
+                  onClick={() => selectTab(tab.key)}
+                >
+                  {tab.label}
+
+                  <span className="detail-tab__count">
+                    {statusCounts[tab.key] ?? 0}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="office-table-wrapper">
             <table className="office-table">
 
@@ -401,12 +456,27 @@ export default function Complains() {
                       />
                     </button>
                   </th>
+
+                  {/* PRIORITY */}
                   <th>
-                    Status
+                    <button
+                      type="button"
+                      className="table-sort"
+                      onClick={() =>
+                        handleSort("priority")
+                      }
+                    >
+                      Priority
+
+                      <i
+                        className="bi bi-sort-alpha-down"
+                        aria-hidden="true"
+                      />
+                    </button>
                   </th>
-                  <th>
-                    Priority
-                  </th>
+
+                  {/* ASSIGNED TO */}
+                  
 
                   {/* SUBMITTED DATE */}
                   <th>
@@ -426,7 +496,30 @@ export default function Complains() {
                     </button>
                   </th>
 
-                 
+                  {/* RESOLVED DATE */}
+                  {showResolvedAt && (
+                    <th>
+                      <button
+                        type="button"
+                        className="table-sort"
+                        onClick={() =>
+                          handleSort("resolved_at")
+                        }
+                      >
+                        Resolved
+
+                        <i
+                          className="bi bi-sort-alpha-down"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </th>
+                  )}
+
+                  {/* RESOLUTION */}
+                  {showResolution && (
+                    <th>Resolution</th>
+                  )}
 
                   <th>
                     Action
@@ -436,13 +529,13 @@ export default function Complains() {
 
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="8" className="muted">Loading complaints...</td></tr>
+                  <tr><td colSpan={columnCount} className="muted">Loading complaints...</td></tr>
                 ) : error ? (
-                  <tr><td colSpan="8" role="alert">{error}</td></tr>
+                  <tr><td colSpan={columnCount} role="alert">{error}</td></tr>
                 ) : pagedComplains.length === 0 ? (
                   <tr>
                     <td
-                      colSpan="8"
+                      colSpan={columnCount}
                       className="muted"
                     >
                       No complaints found.
@@ -483,20 +576,41 @@ export default function Complains() {
                         <td>
                           {complain.category || "-"}
                         </td>
+
+                        {/* PRIORITY */}
                         <td>
-                          {complain.status || "-"}
+                          <span
+                            className={`complain-priority complain-priority--${(
+                              complain.priority || "medium"
+                            ).toLowerCase()}`}
+                          >
+                            {complain.priority || "-"}
+                          </span>
                         </td>
-                        <td>
-                          {complain.priority || "-"}
-                        </td>
+
+                        {/* ASSIGNED TO */}
+                       
 
                         {/* SUBMITTED DATE */}
                         <td>
                           {formatDate(complain.createdAt)}
                         </td>
 
-                        {/* DETAILS */}
-                        
+                        {/* RESOLVED DATE */}
+                        {showResolvedAt && (
+                          <td>
+                            {formatDate(complain.resolvedAt)}
+                          </td>
+                        )}
+
+                        {/* RESOLUTION */}
+                        {showResolution && (
+                          <td className="table-cell-truncate">
+                            <span title={complain.resolution || "-"}>
+                              {complain.resolution || "-"}
+                            </span>
+                          </td>
+                        )}
 
                         {/* ACTION */}
                         <td>
@@ -602,7 +716,7 @@ export default function Complains() {
           entityLabel="complaints"
           initialFilters={{
             search,
-            status: statusFilter,
+            status: activeTab,
             priority: priorityFilter,
           }}
           filterFields={[
