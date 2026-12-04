@@ -3,8 +3,8 @@ import { BookingStatus, HomeLeaveStatus, Prisma } from "../generated/prisma/clie
 import { prisma } from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
 import { getSiteBookingFilter } from "../helpers/booking.helper.js";
-import { roomSiteFilter } from "../helpers/room.helper.js";
-import { getActorOrRespond } from "../utils/actor.js";
+import { roomSiteFilter, singleParam } from "../helpers/room.helper.js";
+import { getActorOrRespond, getSiteScopedFilter } from "../utils/actor.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TREND_MONTHS = 12;
@@ -46,6 +46,8 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
     const requestedStatusDate = parseDateParam(req.query.statusDate);
     const requestedActivityDate = parseDateParam(req.query.activityDate);
     const trendPeriod = req.query.trendPeriod ?? "daily";
+    const locationId = singleParam(req.query.locationId);
+    const floorId = singleParam(req.query.floorId);
 
     if (requestedStart === null || requestedEnd === null || requestedStatusDate === null || requestedActivityDate === null) {
       return res.status(400).json({ message: "Dates must use YYYY-MM-DD format." });
@@ -71,14 +73,20 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
     const trendBucketCount = trendPeriod === "monthly"
       ? Math.max(1, (endDate.getUTCFullYear() - startDate.getUTCFullYear()) * 12 + endDate.getUTCMonth() - startDate.getUTCMonth() + 1)
       : Math.floor((endDate.getTime() - startDate.getTime()) / (trendStepDays * DAY_MS)) + 1;
-    const bookingSiteFilter = getSiteBookingFilter(actor);
-    const roomFilter: Prisma.RoomWhereInput = roomSiteFilter(actor);
+    const roomScopeFilters: Prisma.RoomWhereInput[] = [roomSiteFilter(actor)];
+    if (locationId) roomScopeFilters.push({ floor: { locationId } });
+    if (floorId) roomScopeFilters.push({ floorId });
+    const roomFilter: Prisma.RoomWhereInput = { AND: roomScopeFilters };
     const bedFilter: Prisma.BedWhereInput = {
       isActive: true,
-      room: roomSiteFilter(actor),
+      room: roomFilter,
     };
+    const bookingScopeFilters: Prisma.BookingWhereInput[] = [getSiteBookingFilter(actor)];
+    if (locationId) bookingScopeFilters.push({ bed: { room: { floor: { locationId } } } });
+    if (floorId) bookingScopeFilters.push({ bed: { room: { floorId } } });
+    const bookingFilter: Prisma.BookingWhereInput = { AND: bookingScopeFilters };
 
-    const [totalRooms, totalBeds, occupiedBeds, totalCheckIns, totalCheckOuts, trendBookings, snapshotRooms, bookingStatusCounts, dailyActivityBookings, weeklyActivityBookings] = await Promise.all([
+    const [totalRooms, totalBeds, occupiedBeds, totalCheckIns, totalCheckOuts, trendBookings, snapshotRooms, bookingStatusCounts, dailyActivityBookings, weeklyActivityBookings, locations] = await Promise.all([
       prisma.room.count({ where: roomFilter }),
       prisma.bed.count({ where: bedFilter }),
       prisma.bed.count({
@@ -89,19 +97,19 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
       }),
       prisma.booking.count({
         where: {
-          ...bookingSiteFilter,
+          ...bookingFilter,
           checkedInAt: { gte: today, lt: new Date(today.getTime() + DAY_MS) },
         },
       }),
       prisma.booking.count({
         where: {
-          ...bookingSiteFilter,
+          ...bookingFilter,
           checkedOutAt: { gte: today, lt: new Date(today.getTime() + DAY_MS) },
         },
       }),
       prisma.booking.findMany({
         where: {
-          ...bookingSiteFilter,
+          ...bookingFilter,
           checkedInAt: { not: null, lte: trendEnd },
           OR: [{ checkedOutAt: null }, { checkedOutAt: { gt: trendStart } }],
           status: { not: BookingStatus.CANCELLED },
@@ -122,7 +130,6 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
         where: roomFilter,
         select: {
           id: true,
-          floor: { select: { id: true, name: true, floorNumber: true, location: { select: { id: true, name: true } } } },
           allocation: { select: { id: true } },
           beds: {
             where: { isActive: true },
@@ -160,14 +167,14 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
       prisma.booking.groupBy({
         by: ["status"],
         where: {
-          ...bookingSiteFilter,
+          ...bookingFilter,
           status: { not: BookingStatus.CANCELLED },
         },
         _count: { _all: true },
       }),
       prisma.booking.findMany({
         where: {
-          ...bookingSiteFilter,
+          ...bookingFilter,
           OR: [
             { checkedInAt: { gte: weekStart, lt: new Date(statusDate.getTime() + DAY_MS) } },
             { checkedOutAt: { gte: weekStart, lt: new Date(statusDate.getTime() + DAY_MS) } },
@@ -182,13 +189,25 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
       }),
       prisma.booking.findMany({
         where: {
-          ...bookingSiteFilter,
+          ...bookingFilter,
           OR: [
             { checkedInAt: { gte: activityWeekStart, lt: new Date(activityDate.getTime() + DAY_MS) } },
             { checkedOutAt: { gte: activityWeekStart, lt: new Date(activityDate.getTime() + DAY_MS) } },
           ],
         },
         select: { checkedInAt: true, checkedOutAt: true },
+      }),
+      prisma.location.findMany({
+        where: getSiteScopedFilter(actor),
+        select: {
+          id: true,
+          name: true,
+          floors: {
+            select: { id: true, name: true },
+            orderBy: { floorNumber: "asc" },
+          },
+        },
+        orderBy: { name: "asc" },
       }),
     ]);
 
@@ -227,7 +246,6 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
         checkOuts: weeklyActivityBookings.filter((booking) => booking.checkedOutAt && booking.checkedOutAt >= date && booking.checkedOutAt < nextDate).length,
       };
     });
-    const bedStatusSnapshot: { locationId: string; locationName: string; floorId: string; floorName: string; status: string }[] = [];
     for (const room of snapshotRooms) {
       for (const bed of room.beds) {
         const roomBookings = bed.bookings;
@@ -251,7 +269,6 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
           : isBooked ? "Booked"
             : room.allocation ? "Allocated" : "Vacant";
         bedStatuses[status] += 1;
-        bedStatusSnapshot.push({ locationId: room.floor.location.id, locationName: room.floor.location.name, floorId: room.floor.id, floorName: room.floor.name, status });
       }
     }
 
@@ -260,6 +277,8 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
         startDate: startDate.toISOString().slice(0, 10),
         endDate: endDate.toISOString().slice(0, 10),
         statusDate: statusDate.toISOString().slice(0, 10),
+        locationId: locationId ?? null,
+        floorId: floorId ?? null,
       },
       summary: {
         totalRooms,
@@ -272,7 +291,7 @@ export async function getDashboardData(req: AuthRequest, res: Response) {
       },
       trend,
       bedStatuses: BED_STATUS_ORDER.map((status) => ({ status, count: bedStatuses[status] })),
-      bedStatusSnapshot,
+      locations,
       bookingStatuses: BOOKING_STATUS_ORDER.map((status) => ({ status, count: bookingStatusCounts.find((entry) => entry.status === status)?._count._all ?? 0 })),
       dayActivity,
       weeklyActivity,
