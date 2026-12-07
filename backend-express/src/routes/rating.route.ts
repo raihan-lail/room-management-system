@@ -4,6 +4,7 @@ import { requirePermission } from "../middleware/permission.middleware";
 import {
   exportRatingsToExcel,
   getRatingFeedback,
+  getRatingHighlights,
   listRatings,
   submitRatingFeedback,
 } from "../controllers/rating.controller";
@@ -17,6 +18,7 @@ ratingRouter.post("/feedback/:bookingId/:token", submitRatingFeedback);
 ratingRouter.use(authenticate);
 
 ratingRouter.get("/export", requirePermission("ratings"), exportRatingsToExcel);
+ratingRouter.get("/highlights", requirePermission("ratings"), getRatingHighlights);
 ratingRouter.get("/", requirePermission("ratings"), listRatings)
 
 export default ratingRouter;
