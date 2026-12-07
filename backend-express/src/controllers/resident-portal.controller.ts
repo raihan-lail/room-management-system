@@ -2,8 +2,11 @@ import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
 import { BookingStatus } from "../generated/prisma/client.js";
+import { buildComplaintSubmittedEmail } from "../mails/complaints-submitted.js";
 import { auditActor } from "../services/audit.service.js";
+import { sendEmail } from "../services/email.service.js";
 import { notifyComplaintStaff } from "../services/notification.service.js";
+import { isEmailEnabled } from "../services/setting.service.js";
 
 
 export async function getMyProfile(
@@ -408,7 +411,34 @@ export async function createResidentComplaint(
       },
       select: {
         id: true,
-        resident: { select: { fullName: true, siteId: true } },
+        bookingNumber: true,
+        resident: {
+          select: {
+            fullName: true,
+            siteId: true,
+            user: { select: { email: true } },
+          },
+        },
+        bed: {
+          select: {
+            name: true,
+            room: {
+              select: {
+                name: true,
+                floor: {
+                  select: {
+                    location: {
+                      select: {
+                        name: true,
+                        site: { select: { id: true, name: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -454,6 +484,36 @@ export async function createResidentComplaint(
       type: "INFO",
       link: `/bookings/complains/${complaint.id}`,
     });
+
+    const recipientEmail = booking.resident.user.email;
+    const location = booking.bed.room.floor.location;
+
+    if (await isEmailEnabled()) {
+      try {
+        const email = buildComplaintSubmittedEmail({
+          residentName: booking.resident.fullName,
+          bookingNumber: booking.bookingNumber,
+          siteName: location.site.name,
+          locationName: location.name,
+          roomName: booking.bed.room.name,
+          complaintTitle: complaint.title,
+          complaintCategory: complaint.category,
+          complaintPriority: complaint.priority,
+          complaintDescription: complaint.description,
+          submittedAt: complaint.createdAt,
+        });
+
+        await sendEmail({
+          to: recipientEmail,
+          ...email,
+          type: "COMPLAINT_SUBMITTED",
+          bookingId: booking.id,
+          siteId: location.site.id,
+        });
+      } catch (error) {
+        console.error("Complaint submitted email error:", error);
+      }
+    }
 
     res.status(201).json({
       message: "Complaint submitted successfully.",

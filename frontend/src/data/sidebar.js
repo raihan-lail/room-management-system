@@ -59,7 +59,7 @@ export const sidebarMenu = [
     icon: "bi-gear",
     items: [
       { label: 'Site Management', path: '/sites', icon: 'bi-door-open', permission: "site.view" },
-      { label: 'Employee Management', path: '/employees', icon: 'bi-person', permission: "employees.view" },
+      { label: 'User Management', path: '/employees', icon: 'bi-person', permission: "employees.view" },
        { label: 'Role Management', path: '/roles', icon: 'bi-universal-access', permission:"roles.view" },
        { label: 'Manage Permissions', path: '/manage-permissions', icon: 'bi-house', permission: "permissions.view" },
         { label: 'Audit Logs', path: '/audit-logs', icon: 'bi-clock-history', permission: "audit.logs" },
