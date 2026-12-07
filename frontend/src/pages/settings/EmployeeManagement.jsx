@@ -243,9 +243,9 @@ export default function EmployeeManagement() {
       <div className="dashboard">
         <div className="dashboard-header">
           <div className="dashboard-header__text">
-            <h1 className="dashboard-header__title">Employee Management</h1>
+            <h1 className="dashboard-header__title">User Management</h1>
             <p className="dashboard-header__subtitle">
-              Manage employees, their site, and assigned roles
+              Manage the system's users, their site, and assigned roles
             </p>
           </div>
         </div>

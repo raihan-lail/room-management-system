@@ -13,8 +13,12 @@ import {
 } from "../utils/actor.js";
 import type { Actor } from "../utils/actor.js";
 import { prisma } from "../lib/prisma.js";
+import { buildComplaintRejectedEmail } from "../mails/complaints-rejected.js";
+import { buildComplaintResolvedEmail } from "../mails/complaints-resolved.js";
 import { auditActor } from "../services/audit.service.js";
+import { sendEmail } from "../services/email.service.js";
 import { notifyActor, notifyUsers } from "../services/notification.service.js";
+import { isEmailEnabled } from "../services/setting.service.js";
 import { formatTimestamp } from "../helpers/date.helper.js";
 
 function getSiteComplaintFilter(
@@ -514,7 +518,38 @@ export async function updateComplaintStatus(
         ...scope,
       },
       include: {
-        booking: { select: { resident: { select: { userId: true, siteId: true } } } },
+        booking: {
+          select: {
+            bookingNumber: true,
+            resident: {
+              select: {
+                fullName: true,
+                userId: true,
+                siteId: true,
+                user: { select: { email: true } },
+              },
+            },
+            bed: {
+              select: {
+                room: {
+                  select: {
+                    name: true,
+                    floor: {
+                      select: {
+                        location: {
+                          select: {
+                            name: true,
+                            site: { select: { id: true, name: true } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -595,6 +630,71 @@ export async function updateComplaintStatus(
       type: "INFO",
       link: `/resident/complaints/${updated.id}`,
     });
+
+    if (
+      status === ComplaintStatus.RESOLVED ||
+      status === ComplaintStatus.REJECTED
+    ) {
+      const recipientEmail = complaint.booking.resident.user.email;
+      const location = complaint.booking.bed.room.floor.location;
+
+      if (await isEmailEnabled()) {
+        try {
+          const common = {
+            residentName: complaint.booking.resident.fullName,
+            bookingNumber: complaint.booking.bookingNumber,
+            siteName: location.site.name,
+            locationName: location.name,
+            roomName: complaint.booking.bed.room.name,
+            complaintTitle: updated.title,
+            complaintCategory: updated.category,
+            complaintPriority: updated.priority,
+            complaintDescription: updated.description,
+            submittedAt: updated.createdAt,
+          };
+
+          const email =
+            status === ComplaintStatus.RESOLVED
+              ? buildComplaintResolvedEmail({
+                  ...common,
+                  resolution: updated.resolution ?? "",
+                  resolvedAt: updated.resolvedAt ?? new Date(),
+                })
+              : buildComplaintRejectedEmail({
+                  ...common,
+                  rejectedAt: updated.closedAt ?? new Date(),
+                  reason: updated.resolution ?? undefined,
+                });
+
+          const emailResult = await sendEmail({
+            to: recipientEmail,
+            ...email,
+            type:
+              status === ComplaintStatus.RESOLVED
+                ? "COMPLAINT_RESOLVED"
+                : "COMPLAINT_REJECTED",
+            bookingId: updated.bookingId,
+            siteId: location.site.id,
+          });
+
+          if (!emailResult.success && !emailResult.skipped) {
+            await notifyActor(req, {
+              title: "Complaint status updated, email not sent",
+              message: `Complaint ${updated.id} was updated to ${updated.status.replaceAll("_", " ").toLowerCase()}, but the email to ${recipientEmail} could not be sent.`,
+              type: "WARNING",
+            });
+          }
+        } catch (error) {
+          console.error("Complaint status email error:", error);
+
+          await notifyActor(req, {
+            title: "Complaint status updated, email not sent",
+            message: `Complaint ${updated.id} was updated to ${updated.status.replaceAll("_", " ").toLowerCase()}, but the email to ${recipientEmail} could not be sent.`,
+            type: "WARNING",
+          });
+        }
+      }
+    }
 
     res.status(200).json({
       message: "Complaint status updated successfully.",
