@@ -11,10 +11,95 @@ import {
   isGlobalSuperadmin,
   NO_MATCHING_ID,
 } from "../utils/actor.js";
+import type { Actor } from "../utils/actor.js";
 import { formatTimestamp } from "../helpers/date.helper.js";
 
 const RATING_BOOKING_STATUSES = ["CHECKED_OUT", "ARCHIVED"];
 const MAX_RATING_REVIEW_LENGTH = 2000;
+
+function buildRatingSiteFilter(actor: Actor) {
+  if (isGlobalSuperadmin(actor)) return {};
+
+  return {
+    booking: {
+      bed: {
+        room: {
+          floor: {
+            location: {
+              siteId: actor.siteId ?? NO_MATCHING_ID,
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+export async function getRatingHighlights(
+  req: AuthRequest,
+  res: Response
+) {
+  try {
+    const actor = await getActorOrRespond(req, res);
+    if (!actor) return;
+
+    const where = buildRatingSiteFilter(actor);
+
+    const [aggregate, grouped] = await Promise.all([
+      prisma.bookingRating.aggregate({
+        where,
+        _avg: { score: true },
+        _count: { _all: true },
+      }),
+
+      prisma.bookingRating.groupBy({
+        by: ["score"],
+        where,
+        _count: { _all: true },
+      }),
+    ]);
+
+    const totalRatings = aggregate._count._all;
+
+    const averageRating =
+      totalRatings > 0
+        ? Number((aggregate._avg.score ?? 0).toFixed(2))
+        : 0;
+
+    const countByScore = new Map(
+      grouped.map((row) => [row.score, row._count._all])
+    );
+
+    const distribution = [5, 4, 3, 2, 1].map((score) => {
+      const count = countByScore.get(score) ?? 0;
+
+      const percent =
+        totalRatings > 0
+          ? Number(((count / totalRatings) * 100).toFixed(1))
+          : 0;
+
+      return { score, count, percent };
+    });
+
+    const fullySatisfiedPercent =
+      distribution.find((entry) => entry.score === 5)?.percent ?? 0;
+
+    return res.status(200).json({
+      data: {
+        totalRatings,
+        averageRating,
+        fullySatisfiedPercent,
+        distribution,
+      },
+    });
+  } catch (error) {
+    console.error("getRatingHighlights:", error);
+
+    return res.status(500).json({
+      message: "Failed to retrieve rating highlights.",
+    });
+  }
+}
 
 export async function listRatings(
   req: AuthRequest,
@@ -85,21 +170,7 @@ export async function listRatings(
     }
 
     // Site-level access
-    const siteFilter = isGlobalSuperadmin(actor)
-      ? {}
-      : {
-          booking: {
-            bed: {
-              room: {
-                floor: {
-                  location: {
-                    siteId: actor.siteId ?? NO_MATCHING_ID,
-                  },
-                },
-              },
-            },
-          },
-        };
+    const siteFilter = buildRatingSiteFilter(actor);
 
     const where = {
       ...siteFilter,
@@ -252,21 +323,7 @@ export async function exportRatingsToExcel(req: AuthRequest, res: Response) {
       return res.status(400).json({ message: "dateFrom cannot be later than dateTo." });
     }
 
-    const siteFilter = isGlobalSuperadmin(actor)
-      ? {}
-      : {
-          booking: {
-            bed: {
-              room: {
-                floor: {
-                  location: {
-                    siteId: actor.siteId ?? NO_MATCHING_ID,
-                  },
-                },
-              },
-            },
-          },
-        };
+    const siteFilter = buildRatingSiteFilter(actor);
     const where = {
       ...siteFilter,
       ...(score !== undefined ? { score } : {}),

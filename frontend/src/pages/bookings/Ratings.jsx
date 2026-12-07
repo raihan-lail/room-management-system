@@ -6,6 +6,8 @@ import ExportModal from "../../components/modals/ExportModal";
 
 const PAGE_SIZE = 10;
 
+const formatPercent = (value) => `${Number(value ?? 0).toFixed(1)}%`;
+
 export default function Ratings() {
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -15,6 +17,7 @@ export default function Ratings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [highlights, setHighlights] = useState(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -36,6 +39,18 @@ export default function Ratings() {
       })
       .finally(() => {
         if (isCurrent) setLoading(false);
+      });
+    return () => { isCurrent = false; };
+  }, []);
+
+  useEffect(() => {
+    let isCurrent = true;
+    apiRequest("/api/rating/highlights")
+      .then((response) => {
+        if (isCurrent) setHighlights(response?.data ?? null);
+      })
+      .catch(() => {
+        if (isCurrent) setHighlights(null);
       });
     return () => { isCurrent = false; };
   }, []);
@@ -236,6 +251,77 @@ export default function Ratings() {
             </p>
           </div>
         </div>
+
+        {/* INSIGHTS */}
+        {highlights && (
+          <section className="rating-insights" aria-label="Rating insights">
+            <div className="rating-insights__summary">
+              <div className="rating-insights__stat">
+                <div className="rating-insights__value-row">
+                  <span className="rating-insights__value">
+                    {Number(highlights.averageRating ?? 0).toFixed(1)}
+                  </span>
+
+                  {renderStars(Math.round(Number(highlights.averageRating ?? 0)))}
+                </div>
+
+                <span className="rating-insights__label">
+                  Average rating
+                </span>
+              </div>
+
+              <div className="rating-insights__stat">
+                <div className="rating-insights__value-row">
+                  <span className="rating-insights__value">
+                    {formatPercent(highlights.fullySatisfiedPercent)}
+                  </span>
+                </div>
+
+                <span className="rating-insights__label">
+                  Fully satisfied (5 stars)
+                </span>
+              </div>
+
+              <div className="rating-insights__stat">
+                <div className="rating-insights__value-row">
+                  <span className="rating-insights__value">
+                    {Number(highlights.totalRatings ?? 0).toLocaleString("en-GB")}
+                  </span>
+                </div>
+
+                <span className="rating-insights__label">
+                  Total ratings
+                </span>
+              </div>
+            </div>
+
+            <div className="rating-insights__distribution">
+              {(highlights.distribution ?? []).map((entry) => (
+                <div
+                  key={entry.score}
+                  className="rating-insights__bar"
+                  aria-label={`${entry.score} stars: ${formatPercent(entry.percent)}`}
+                >
+                  <span className="rating-insights__bar-label">
+                    {entry.score}
+                    <i className="bi bi-star-fill" aria-hidden="true" />
+                  </span>
+
+                  <div className="rating-insights__bar-track">
+                    <div
+                      className="rating-insights__bar-fill"
+                      style={{ width: `${entry.percent}%` }}
+                    />
+                  </div>
+
+                  <span className="rating-insights__bar-value">
+                    {formatPercent(entry.percent)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* TOOLBAR */}
         <div className="bookings-toolbar form-actions">
