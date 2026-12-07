@@ -20,3 +20,14 @@ export function escapeHtml(value: string): string {
 
   return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
+
+export function formatEmailLabel(value: string): string {
+  return value
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+export function escapeHtmlMultiline(value: string): string {
+  return escapeHtml(value).replace(/\r?\n/g, "<br />");
+}
