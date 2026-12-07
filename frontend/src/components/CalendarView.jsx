@@ -1873,7 +1873,7 @@ export default function CalendarView() {
               {bookingMoveError && <p className="error-text" role="alert">{bookingMoveError}</p>}
               <div className="modal__actions">
                 <button type="button" className="btn btn-neutral" disabled={isSavingBookingMove} onClick={() => setBookingMoveDraft(null)}>Cancel</button>
-                <button type="button" className="btn btn-primary" disabled={isSavingBookingMove} onClick={confirmBookingMove}>{isSavingBookingMove ? "Saving..." : "Confirm move"}</button>
+                <button type="button" className="btn btn-primary" disabled={isSavingBookingMove} onClick={confirmBookingMove}>{isSavingBookingMove ? "Saving..." : "Send Request"}</button>
               </div>
             </div>
           </div>
