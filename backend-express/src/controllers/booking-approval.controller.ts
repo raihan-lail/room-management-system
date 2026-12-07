@@ -4,8 +4,12 @@ import { prisma } from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
 import { getActorOrRespond, isGlobalSuperadmin, NO_MATCHING_ID } from "../utils/actor.js";
 import { auditActor } from "../services/audit.service.js";
+import { sendEmail } from "../services/email.service.js";
+import { isEmailEnabled } from "../services/setting.service.js";
 import { notifyActor, notifyUsers } from "../services/notification.service.js";
 import { getSiteBookingFilter, getSiteBedFilter, getSiteResidentFilter, parseDate, refreshBedStatus, validateBookingDates, validateResidentBookingDates } from "../helpers/booking.helper.js";
+import { buildChangeApprovalRequestEmail } from "../mails/change-approval-request.js";
+import { formatEmailDate } from "../mails/helpers.js";
 
 const includeRequest = { booking: { include: { resident: true, bed: { include: { room: true } } } }, requestedBy: { select: { id: true, name: true } }, reviewedBy: { select: { id: true, name: true } } } as const;
 
@@ -102,6 +106,99 @@ export async function createBookingChangeRequest(req: AuthRequest, res: Response
     const created = await prisma.bookingChangeRequest.create({ data: { bookingId, requestedById: actor.id, type: type as BookingChangeType, reason: typeof reason === "string" ? reason.trim() || null : null, oldData, requestedData }, include: includeRequest });
     await auditActor(req, actor, { action: "booking_change_requested", resource: "BookingChangeRequest", resourceId: created.id, description: `Booking change requested for ${booking.bookingNumber}.` });
     await notifyActor(req, { title: "Booking Change Requested", message: `A change request was submitted for booking ${booking.bookingNumber}.`, type: "INFO" });
+
+    if (await isEmailEnabled()) {
+      try {
+        const details = await prisma.booking.findUnique({
+          where: { id: booking.id },
+          include: { resident: true, bed: { include: { room: { include: { floor: { include: { location: { include: { site: true } } } } } } } } },
+        });
+
+        if (details) {
+          const location = details.bed.room.floor.location;
+          const requested = requestedData as Record<string, unknown>;
+          const changes: Array<{ label: string; current: string; requested: string }> = [];
+
+          if (typeof requested.residentId === "string") {
+            const requestedResident = await prisma.resident.findFirst({ where: { id: requested.residentId, ...getSiteResidentFilter(actor) }, select: { fullName: true } });
+            changes.push({ label: "Resident", current: details.resident.fullName, requested: requestedResident?.fullName ?? "Unavailable resident" });
+          }
+          if (typeof requested.bedId === "string") {
+            const requestedBed = await prisma.bed.findFirst({ where: { id: requested.bedId, ...getSiteBedFilter(actor) }, select: { name: true, room: { select: { name: true } } } });
+            changes.push({ label: "Bed", current: `${details.bed.room.name} / ${details.bed.name}`, requested: requestedBed ? `${requestedBed.room.name} / ${requestedBed.name}` : "Unavailable bed" });
+          }
+          const requestedStartedAt = parseDate(requested.startedAt);
+          if (requestedStartedAt) changes.push({ label: "Check-in date", current: formatEmailDate(details.startedAt), requested: formatEmailDate(requestedStartedAt) });
+          const requestedEndedAt = parseDate(requested.endedAt);
+          if (requestedEndedAt) changes.push({ label: "Check-out date", current: formatEmailDate(details.endedAt), requested: formatEmailDate(requestedEndedAt) });
+          if (requested.notes !== undefined) {
+            const currentNotes = details.notes?.replace(/\s+/g, " ").trim() || "—";
+            const requestedNotes = typeof requested.notes === "string" ? requested.notes.replace(/\s+/g, " ").trim() || "—" : "—";
+            changes.push({ label: "Notes", current: currentNotes, requested: requestedNotes });
+          }
+          if (requested.operation === "ARCHIVE") changes.push({ label: "Operation", current: "Active booking", requested: "Archive booking" });
+          if (created.type === BookingChangeType.CANCEL) changes.push({ label: "Status", current: "Active", requested: "Cancelled" });
+
+          const approvers = await prisma.employee.findMany({
+            where: {
+              user: { isActive: true },
+              OR: [
+                { permissions: { some: { permission: { name: "bookings.approve" } } } },
+                { roles: { some: { role: { permissions: { some: { permission: { name: "bookings.approve" } } } } } } },
+                { roles: { some: { role: { name: "superadmin", siteId: null } } } },
+              ],
+            },
+            select: { userId: true, name: true, user: { select: { email: true } } },
+          });
+          const recipients = approvers.filter(({ userId }) => userId !== actor.userId);
+
+          const results = await Promise.allSettled(
+            recipients.map((recipient) => {
+              const email = buildChangeApprovalRequestEmail({
+                approverName: recipient.name,
+                bookingNumber: details.bookingNumber,
+                residentName: details.resident.fullName,
+                siteName: location.site.name,
+                locationName: location.name,
+                roomName: details.bed.room.name,
+                bedName: details.bed.name,
+                changeType: created.type,
+                requesterName: actor.name,
+                requestedAt: created.requestedAt,
+                reason: created.reason,
+                changes,
+              });
+
+              return sendEmail({
+                to: recipient.user.email,
+                ...email,
+                type: "BOOKING_CHANGE_REQUEST",
+                userId: recipient.userId,
+                bookingId: details.id,
+                siteId: location.site.id,
+              });
+            })
+          );
+          const failed = results.filter((result) => result.status === "rejected" || (!result.value.success && !result.value.skipped));
+
+          if (failed.length > 0) {
+            await notifyActor(req, {
+              title: "Booking change request submitted, email not sent",
+              message: `The change request for booking ${booking.bookingNumber} was submitted, but the notification email could not be sent to ${failed.length} approver${failed.length === 1 ? "" : "s"}.`,
+              type: "WARNING",
+            });
+          }
+        }
+      } catch (error) {
+        console.error("Booking change request email error:", error);
+        await notifyActor(req, {
+          title: "Booking change request submitted, email not sent",
+          message: `The change request for booking ${booking.bookingNumber} was submitted, but the approver notification emails could not be sent.`,
+          type: "WARNING",
+        });
+      }
+    }
+
     res.status(201).json({ message: "Booking change request submitted.", data: created });
   } catch (error) {
     console.error("Create booking change request error:", error);
