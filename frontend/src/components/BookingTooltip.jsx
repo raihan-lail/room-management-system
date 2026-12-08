@@ -4,6 +4,7 @@ const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 const STATUS_LABELS = {
   in_house: "In house",
+  overdue: "Overdue",
   confirmed: "Confirmed",
   in_request: "In request",
   checked_out: "Checked out",
@@ -77,6 +78,7 @@ const BookingTooltip = forwardRef(function BookingTooltip(
       : statusClass === "in_house"
         ? countdownLabel("Leaving in", booking?.ended_at)
         : null;
+  const overdueDays = Number(booking?.overdueDays ?? 0);
 
   /*
    * The node mounts before it is measured, so it
@@ -110,6 +112,12 @@ const BookingTooltip = forwardRef(function BookingTooltip(
         <div className="booking-tooltip__row">
           <span>{countdown.slice(0, countdown.indexOf(":"))}</span>
           <strong>{countdown.slice(countdown.indexOf(":") + 2)}</strong>
+        </div>
+      )}
+      {overdueDays > 0 && (
+        <div className="booking-tooltip__row">
+          <span>Overdue date</span>
+          <strong>{overdueDays} {overdueDays === 1 ? "day" : "days"}</strong>
         </div>
       )}
       <div className="booking-tooltip__row">
@@ -156,12 +164,12 @@ const BookingTooltip = forwardRef(function BookingTooltip(
 
       <div className="booking-tooltip__row">
         <span>End</span>
-        <strong>{booking?.ended_at}</strong>
+        <strong>{booking?.display_ended_at || booking?.ended_at}</strong>
       </div>
 
       <div className="booking-tooltip__row">
         <span>Duration</span>
-        <strong>{dayCount(booking?.started_at, booking?.ended_at)} days</strong>
+        <strong>{dayCount(booking?.started_at, booking?.planned_ended_at || booking?.ended_at)} days</strong>
       </div>
 
       {booking?.notes && (

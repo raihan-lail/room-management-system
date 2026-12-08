@@ -269,7 +269,7 @@ export default function EmployeeManagement() {
               onClick={() => setIsAddModalOpen(true)}
             >
               <i className="bi bi-plus-lg" aria-hidden="true" />
-              Add New Employee
+              Add New User
             </FlexibleButton>
 
             <button
