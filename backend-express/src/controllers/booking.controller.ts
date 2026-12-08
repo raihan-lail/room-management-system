@@ -542,8 +542,13 @@ export async function listBookings(
 
       if (requestedStatus === BookingStatus.OVERDUE) {
         const todayStart = getSiteDateRange(new Date().toISOString().slice(0, 10))!.start;
+        const existingAnd = where.AND;
         where.AND = [
-          ...(where.AND ?? []),
+          ...(Array.isArray(existingAnd)
+            ? existingAnd
+            : existingAnd
+              ? [existingAnd]
+              : []),
           {
             status: { in: [BookingStatus.IN_HOUSE, BookingStatus.OVERDUE] },
             endedAt: { lt: todayStart },
