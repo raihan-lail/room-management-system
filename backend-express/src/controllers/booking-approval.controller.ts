@@ -235,7 +235,7 @@ export async function reviewBookingChangeRequest(req: AuthRequest, res: Response
         if (typeof residentId !== "string" || typeof bedId !== "string" || !startedAt || !endedAt || startedAt >= endedAt) throw Object.assign(new Error("Requested booking details are invalid."), { statusCode: 400 });
         if (data.residentId !== undefined && !await tx.resident.findFirst({ where: { id: residentId, ...getSiteResidentFilter(actor), user: { isActive: true } }, select: { id: true } })) throw Object.assign(new Error("Requested resident is unavailable."), { statusCode: 409 });
         if (data.bedId !== undefined && !await tx.bed.findFirst({ where: { id: bedId, isActive: true, ...getSiteBedFilter(actor), room: { isBookable: true, floor: { location: { siteId: isGlobalSuperadmin(actor) ? undefined : actor.siteId ?? NO_MATCHING_ID } } } }, select: { id: true } })) throw Object.assign(new Error("Requested bed is unavailable."), { statusCode: 409 });
-        const conflict = await validateBookingDates(tx, { bedId, startedAt, endedAt, excludeBookingId: request.bookingId });
+        const conflict = await validateBookingDates(tx, { bedId, startedAt, endedAt, excludeBookingId: request.bookingId, skipBedStatusCheck: bedId === request.booking.bedId });
         if (conflict) throw Object.assign(new Error(conflict), { statusCode: 409 });
         const residentConflict = await validateResidentBookingDates(tx, { residentId, startedAt, endedAt, excludeBookingId: request.bookingId });
         if (residentConflict) throw Object.assign(new Error(residentConflict), { statusCode: 409 });
