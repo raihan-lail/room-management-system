@@ -39,6 +39,7 @@ const defaultEndString = [defaultEndDate.getFullYear(), String(defaultEndDate.ge
 
 const STATUS_META = {
   in_house: { label: "In house" },
+  overdue: { label: "Overdue" },
   confirmed: { label: "Confirmed" },
   in_request: { label: "In request" },
   checked_out: { label: "Checked out" },
@@ -51,6 +52,7 @@ const STATUS_META = {
 };
 
 const STATUS_ORDER = [
+  "overdue",
   "in_house",
   "confirmed",
   "in_request",
@@ -189,8 +191,20 @@ function bookingOverlaps(
 function toCalendarBooking(booking) {
   const bed = booking?.bed;
   const resident = booking?.resident;
+  const plannedEnd = String(booking?.endedAt ?? "").slice(0, 10);
+  const checkedOutAt = booking?.checkedOutAt ? String(booking.checkedOutAt).slice(0, 10) : "";
+  const activeStay = ["IN_HOUSE", "OVERDUE"].includes(booking?.status);
+  const overdue = (activeStay || booking?.status === "CHECKED_OUT") && plannedEnd < (checkedOutAt || todayString)
+    ? Math.max(1, dayCount(plannedEnd, checkedOutAt || todayString) + 1)
+    : 0;
+  const isOverdue = activeStay && plannedEnd < todayString;
+  const calendarEnd = overdue
+    ? addDays(checkedOutAt || todayString, 1)
+    : plannedEnd;
   return {
     ...booking,
+    status: isOverdue ? "OVERDUE" : booking?.status,
+    overdueDays: overdue,
     bedId: booking?.bedId ?? bed?.id,
     bed,
     room: bed?.room?.name ?? "",
@@ -206,7 +220,9 @@ function toCalendarBooking(booking) {
     },
     booked_at: booking?.createdAt ? String(booking.createdAt).slice(0, 10) : "",
     started_at: String(booking?.startedAt ?? "").slice(0, 10),
-    ended_at: String(booking?.endedAt ?? "").slice(0, 10),
+    ended_at: calendarEnd,
+    planned_ended_at: plannedEnd,
+    display_ended_at: checkedOutAt || (isOverdue ? todayString : plannedEnd),
   };
 }
 
@@ -527,7 +543,12 @@ export default function CalendarView() {
     const lastIndex = dates.length - 1;
 
     beds.forEach((bed) => {
-      if (!bed.room?.allocation) return;
+      if (
+        !bed.room?.allocation &&
+        String(bed.status).toUpperCase() !== "HOME_LEAVE"
+      ) {
+        return;
+      }
 
       const days = new Set();
 
@@ -543,7 +564,7 @@ export default function CalendarView() {
 
       if (
         !roomName ||
-        !["CONFIRMED", "IN_HOUSE", "HOME_LEAVE"].includes(String(booking.status).toUpperCase()) ||
+        !["CONFIRMED", "IN_HOUSE", "OVERDUE", "HOME_LEAVE"].includes(String(booking.status).toUpperCase()) ||
         !bookingOverlaps(
           rangeStart,
           windowEnd,
@@ -873,6 +894,21 @@ export default function CalendarView() {
     );
   }, [rangeStart, windowEnd, bookings]);
 
+  /*
+   * Home leave blocks the whole bed row for the resident
+   * currently on home leave.
+   */
+  const homeLeaveBedIds = useMemo(() => {
+    return new Set(
+      filteredBookings
+        .filter(
+          (booking) =>
+            String(booking.status).toUpperCase() === "HOME_LEAVE"
+        )
+        .map((booking) => booking.bedId)
+    );
+  }, [filteredBookings]);
+
   /* Calendar rows follow beds because bookings reserve beds. */
   const locations = useMemo(() => [...new Map(beds.map((bed) => {
     const location = bed.room?.floor?.location;
@@ -888,14 +924,15 @@ export default function CalendarView() {
   const activeBeds = useMemo(() => beds.filter((bed) =>
     (!selectedLocation || bed.room?.floor?.location?.id === selectedLocation) &&
     (!selectedFloor || bed.room?.floor?.id === selectedFloor) &&
-    (statusFilter !== "ALLOCATED" || Boolean(bed.room?.allocation))
+    (statusFilter !== "ALLOCATED" || Boolean(bed.room?.allocation)) &&
+    (statusFilter !== "HOME_LEAVE" || homeLeaveBedIds.has(bed.id))
   ).sort((a, b) => {
     const locationOrder = (a.room?.floor?.location?.name ?? "").localeCompare(b.room?.floor?.location?.name ?? "");
     if (locationOrder) return locationOrder;
     const floorOrder = (a.room?.floor?.floorNumber ?? 0) - (b.room?.floor?.floorNumber ?? 0);
     if (floorOrder) return floorOrder;
     return (a.room?.name ?? "").localeCompare(b.room?.name ?? "") || (a.name ?? "").localeCompare(b.name ?? "");
-  }), [beds, selectedLocation, selectedFloor, statusFilter]);
+  }), [beds, selectedLocation, selectedFloor, statusFilter, homeLeaveBedIds]);
 
   /*
    * Calculate booking position
@@ -1183,6 +1220,12 @@ export default function CalendarView() {
         if (index >= 0 && index < dates.length) flashBlockedCell(destinationBed.id, index);
         return;
       }
+      if (String(destinationBed.status).toUpperCase() === "HOME_LEAVE") {
+        setBookingMoveNotice("This booking can't be moved to this bed because the resident is on home leave.");
+        const index = dayCount(rangeStart, startedAt);
+        if (index >= 0 && index < dates.length) flashBlockedCell(destinationBed.id, index);
+        return;
+      }
       setBookingMoveError("");
       setBookingMoveNotice("");
       try {
@@ -1272,6 +1315,10 @@ export default function CalendarView() {
     if (!bookingMoveDraft || isSavingBookingMove) return;
     if (bookingMoveDraft.bed?.room?.allocation) {
       setBookingMoveError("This booking can't be moved to this bed because the room is allocated.");
+      return;
+    }
+    if (String(bookingMoveDraft.bed?.status).toUpperCase() === "HOME_LEAVE") {
+      setBookingMoveError("This booking can't be moved to this bed because the resident is on home leave.");
       return;
     }
     setIsSavingBookingMove(true);
@@ -1410,7 +1457,7 @@ export default function CalendarView() {
             onClick={() => setFiltersVisible((visible) => !visible)}
           >
             <i className={`bi ${filtersVisible ? "bi-eye-slash" : "bi-eye"}`} aria-hidden="true" />
-            {filtersVisible ? "Hide tools" : "Show tools"}
+            {filtersVisible ? "Hide filters" : "Show filters"}
           </button>
 
         </div>
@@ -1643,6 +1690,17 @@ export default function CalendarView() {
                     booking.bedId === bed.id
                 );
 
+              const showHomeLeaveRow =
+                statusFilter === "" || statusFilter === "HOME_LEAVE";
+              const homeLeaveBooking = showHomeLeaveRow
+                ? roomBookings.find(
+                    (booking) =>
+                      String(booking.status).toUpperCase() === "HOME_LEAVE"
+                  )
+                : null;
+              const homeLeaveResident =
+                homeLeaveBooking?.guest?.name || "Unknown resident";
+
               const groupName = `${bed.room?.floor?.location?.name ?? "Unassigned location"} · ${bed.room?.floor?.name ?? "Unassigned floor"}`;
               const allocation = bed.room?.allocation;
               const allocationDetails = allocation
@@ -1749,9 +1807,30 @@ export default function CalendarView() {
                       </div>
                     )}
 
+                    {/* HOME LEAVE */}
+
+                    {homeLeaveBooking && (
+                      <div
+                        className="booking-block booking-home-leave"
+                        style={{
+                          left: 0,
+                          width: dates.length * DAY_WIDTH,
+                        }}
+                        title={`Home leave · ${homeLeaveResident}`}
+                        aria-label={`Home leave: ${homeLeaveResident}`}
+                      >
+                        <div className="booking-home-leave__label">
+                          <div className="booking-block__name">{homeLeaveResident}</div>
+                          <div className="booking-block__status">HOME LEAVE</div>
+                        </div>
+                      </div>
+                    )}
+
                     {/* BOOKINGS */}
 
-                    {roomBookings.map(
+                    {roomBookings
+                      .filter((booking) => booking !== homeLeaveBooking)
+                      .map(
                       (booking, index) => {
 
                         const style =
@@ -1770,7 +1849,7 @@ export default function CalendarView() {
                               booking.id ||
                               `${bed.id}-${booking.started_at}-${index}`
                             }
-                            className={`booking-block booking-${statusClass}${canCreateBooking && ["CONFIRMED", "IN_HOUSE"].includes(String(booking.status).toUpperCase()) ? " booking-block--movable" : ""}`}
+                            className={`booking-block booking-${statusClass}${booking.overdueDays ? " booking-block--overdue" : ""}${canCreateBooking && ["CONFIRMED", "IN_HOUSE"].includes(String(booking.status).toUpperCase()) ? " booking-block--movable" : ""}`}
                             onMouseDown={(event) => handleBookingMouseDown(booking, event)}
                             style={{
                               left:

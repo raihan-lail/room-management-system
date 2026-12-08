@@ -1706,6 +1706,12 @@ textarea,
   color: #ffffff;
 }
 
+.booking-status--overdue {
+  background-color: var(--brand-danger-soft);
+  color: var(--brand-danger);
+  border: 1px solid var(--brand-danger);
+}
+
 .booking-status--checked-in {
   background-color: var(--brand-nav);
   color: #ffffff;
@@ -3701,6 +3707,18 @@ textarea,
   background: var(--status-in_house-border);
 }
 
+.booking-overdue {
+  border: 2px solid var(--brand-danger);
+}
+
+.booking-block--overdue {
+  border-color: var(--brand-danger);
+}
+
+.booking-overdue::before {
+  background: var(--brand-danger);
+}
+
 .booking-home_leave {
   background: var(--status-checked_out-bg);
   color: var(--status-checked_out-fg);
@@ -3818,6 +3836,51 @@ textarea,
 }
 
 .booking-allocated:hover {
+  transform: none;
+
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+
+  z-index: auto;
+}
+
+.booking-home-leave {
+  background: var(--status-checked_out-bg);
+  color: var(--status-checked_out-fg);
+
+  border-color: var(--status-home_leave-border);
+
+  padding: 0;
+
+  overflow: visible;
+
+  cursor: default;
+}
+
+.booking-home-leave__label {
+  position: sticky;
+  left: calc(var(--room-width) + 9px);
+
+  z-index: 5;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  width: max-content;
+  max-width: 260px;
+
+  padding: 0 6px;
+
+  background: var(--status-checked_out-bg);
+
+  box-sizing: border-box;
+}
+
+.booking-home-leave::before {
+  background: var(--status-home_leave-border);
+}
+
+.booking-home-leave:hover {
   transform: none;
 
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
@@ -4062,6 +4125,12 @@ textarea,
   background: var(--status-in_house-bg);
   color: var(--status-in_house-fg);
   border-color: var(--status-in_house-border);
+}
+
+.tooltip-status--overdue {
+  background: var(--brand-danger-soft);
+  color: var(--brand-danger);
+  border-color: var(--brand-danger);
 }
 
 .tooltip-status--confirmed {

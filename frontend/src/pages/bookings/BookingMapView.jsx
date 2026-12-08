@@ -1214,7 +1214,7 @@ export default function BookingMapView() {
       <div className="dashboard floor-map-page">
         <div className="dashboard-header">
           <div className="dashboard-header__text">
-            <h1 className="dashboard-header__title">Floor Map</h1>
+            <h1 className="dashboard-header__title">Map</h1>
             <p className="dashboard-header__subtitle">
               View and arrange rooms, beds, and floor features.
             </p>

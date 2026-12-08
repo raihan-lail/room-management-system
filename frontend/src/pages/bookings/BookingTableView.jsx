@@ -17,6 +17,7 @@ const PAGE_SIZE = 10;
 const STATUS_OPTIONS = [
   "CONFIRMED",
   "IN_HOUSE",
+  "OVERDUE",
   "HOME_LEAVE",
   "CHECKED_OUT",
   "CANCELLED",
@@ -73,6 +74,15 @@ function formatStatus(status) {
     .split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+function displayedBookingStatus(booking) {
+  const endedAt = String(booking?.endedAt ?? "").slice(0, 10);
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  return booking?.status === "IN_HOUSE" && endedAt < today
+    ? "OVERDUE"
+    : booking?.status;
 }
 
 function getBookings(response) {
@@ -394,6 +404,15 @@ export default function BookingTableView() {
         },
       ];
     }
+    if (booking.status === "HOME_LEAVE" ) {
+      return [
+         {
+          label: "Edit",
+          icon: "bi bi-pencil-square",
+          onClick: () => setEditingBooking(booking),
+        },
+      ]
+    }
 
     return [];
   };
@@ -691,9 +710,9 @@ export default function BookingTableView() {
 
                       <td>
                         <span
-                          className={`booking-status booking-status--${booking.status?.toLowerCase()}`}
+                          className={`booking-status booking-status--${displayedBookingStatus(booking)?.toLowerCase()}`}
                         >
-                          {formatStatus(booking.status)}
+                          {formatStatus(displayedBookingStatus(booking))}
                         </span>
                       </td>
 
