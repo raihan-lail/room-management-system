@@ -231,10 +231,22 @@ export async function validateBookingDates(
     startedAt: Date;
     endedAt: Date;
     excludeBookingId?: string;
+    skipBedStatusCheck?: boolean;
   }
 ): Promise<string | null> {
   if (input.startedAt >= input.endedAt) {
     return "The end date must be after the start date.";
+  }
+
+  if (!input.skipBedStatusCheck) {
+    const bed = await tx.bed.findUnique({
+      where: { id: input.bedId },
+      select: { status: true },
+    });
+
+    if (bed?.status === BedStatus.HOME_LEAVE) {
+      return "This bed is on home leave and cannot be booked for any dates until the resident returns.";
+    }
   }
 
   const conflict = await tx.booking.findFirst({

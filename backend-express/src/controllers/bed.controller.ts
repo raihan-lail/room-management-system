@@ -186,6 +186,7 @@ export async function listBeds(req: AuthRequest, res: Response) {
         : {}),
       ...(dateStart && statusParam === "VACANT"
         ? {
+            status: { not: "HOME_LEAVE" },
             bookings: {
               none: isSingleDateStatusQuery
                 ? singleDateBookingFilter
@@ -197,14 +198,28 @@ export async function listBeds(req: AuthRequest, res: Response) {
             },
           }
         : {}),
-      ...(dateStart && statusParam && statusParam !== "VACANT"
+      ...(dateStart && statusParam === "HOME_LEAVE"
         ? {
-            bookings: {
-              some: statusFilteredBookingWhere!,
-              ...(statusParam === "BOOKED" ? { none: occupiedOnDate } : {}),
-            },
+            AND: [
+              {
+                OR: [
+                  { status: "HOME_LEAVE" },
+                  { bookings: { some: statusFilteredBookingWhere! } },
+                ],
+              },
+            ],
           }
-        : {}),
+        : dateStart && statusParam && statusParam !== "VACANT"
+          ? {
+              ...(statusParam === "BOOKED"
+                ? { status: { not: "HOME_LEAVE" } }
+                : {}),
+              bookings: {
+                some: statusFilteredBookingWhere!,
+                ...(statusParam === "BOOKED" ? { none: occupiedOnDate } : {}),
+              },
+            }
+          : {}),
       ...(roomId ? { roomId } : {}),
       room: {
         floor: {
@@ -247,14 +262,21 @@ export async function listBeds(req: AuthRequest, res: Response) {
         where,
         include: {
           bookings: {
-            where:
-              statusFilteredBookingWhere ??
-              (isSingleDateStatusQuery
-                ? singleDateBookingFilter
-                : {
-                    status: { in: ["CONFIRMED", "IN_HOUSE", "HOME_LEAVE"] },
-                    ...(dateStart ? { startedAt: { lt: dateEnd! }, endedAt: { gt: dateStart } } : {}),
-                  }),
+            where: dateStart
+              ? {
+                  OR: [
+                    statusFilteredBookingWhere ??
+                      (isSingleDateStatusQuery
+                        ? singleDateBookingFilter
+                        : {
+                            status: { in: ["CONFIRMED", "IN_HOUSE", "HOME_LEAVE"] },
+                            startedAt: { lt: dateEnd! },
+                            endedAt: { gt: dateStart },
+                          }),
+                    { status: "HOME_LEAVE" },
+                  ],
+                }
+              : { status: { in: ["CONFIRMED", "IN_HOUSE", "HOME_LEAVE"] } },
             orderBy: { startedAt: isSingleDateStatusQuery ? "asc" : "desc" },
             take: 1,
             include: {
@@ -298,13 +320,15 @@ export async function listBeds(req: AuthRequest, res: Response) {
         booking.status === "IN_HOUSE" || booking.status === "HOME_LEAVE",
       );
       const confirmedUpcoming = bed.bookings.find((booking) => booking.status === "CONFIRMED");
-      const status: BedStatus = activeStay?.status === "IN_HOUSE"
-        ? "OCCUPIED"
-        : activeStay?.status === "HOME_LEAVE"
-          ? "HOME_LEAVE"
-          : confirmedUpcoming
-            ? "BOOKED"
-            : "VACANT";
+      const status: BedStatus = bed.status === "HOME_LEAVE"
+        ? "HOME_LEAVE"
+        : activeStay?.status === "IN_HOUSE"
+          ? "OCCUPIED"
+          : activeStay?.status === "HOME_LEAVE"
+            ? "HOME_LEAVE"
+            : confirmedUpcoming
+              ? "BOOKED"
+              : "VACANT";
       return { ...bed, status };
     }) : beds;
 
@@ -690,7 +714,7 @@ export async function exportBedsToExcel(req: AuthRequest, res: Response) {
         },
         bookings: {
           where: dateStart
-            ? { OR: [occupiedOnDate, bookedOnDate] }
+            ? { OR: [occupiedOnDate, bookedOnDate, { status: "HOME_LEAVE" }] }
             : { status: { in: ["CONFIRMED", "IN_HOUSE", "HOME_LEAVE"] } },
           orderBy: { startedAt: dateStart ? "asc" : "desc" },
           include: {
@@ -715,13 +739,15 @@ export async function exportBedsToExcel(req: AuthRequest, res: Response) {
             (booking) => booking.status === "IN_HOUSE" || booking.status === "HOME_LEAVE",
           );
           const confirmedUpcoming = bed.bookings.find((booking) => booking.status === "CONFIRMED");
-          const dateStatus: BedStatus = activeStay?.status === "IN_HOUSE"
-            ? "OCCUPIED"
-            : activeStay?.status === "HOME_LEAVE"
-              ? "HOME_LEAVE"
-              : confirmedUpcoming
-                ? "BOOKED"
-                : "VACANT";
+          const dateStatus: BedStatus = bed.status === "HOME_LEAVE"
+            ? "HOME_LEAVE"
+            : activeStay?.status === "IN_HOUSE"
+              ? "OCCUPIED"
+              : activeStay?.status === "HOME_LEAVE"
+                ? "HOME_LEAVE"
+                : confirmedUpcoming
+                  ? "BOOKED"
+                  : "VACANT";
           const exportedStatus = bed.room.allocation ? "ALLOCATED" : dateStatus;
           return !statusInput.length || statusInput.includes(exportedStatus);
         })
@@ -738,13 +764,15 @@ export async function exportBedsToExcel(req: AuthRequest, res: Response) {
         (booking) => booking.status === "IN_HOUSE" || booking.status === "HOME_LEAVE",
       );
       const confirmedUpcoming = bed.bookings.find((booking) => booking.status === "CONFIRMED");
-      const dateStatus: BedStatus = activeStay?.status === "IN_HOUSE"
-        ? "OCCUPIED"
-        : activeStay?.status === "HOME_LEAVE"
-          ? "HOME_LEAVE"
-          : confirmedUpcoming
-            ? "BOOKED"
-            : "VACANT";
+      const dateStatus: BedStatus = bed.status === "HOME_LEAVE"
+        ? "HOME_LEAVE"
+        : activeStay?.status === "IN_HOUSE"
+          ? "OCCUPIED"
+          : activeStay?.status === "HOME_LEAVE"
+            ? "HOME_LEAVE"
+            : confirmedUpcoming
+              ? "BOOKED"
+              : "VACANT";
       const bedStatus = dateStart ? dateStatus : bed.status;
       const expectedBookingStatus =
         bedStatus === "VACANT"

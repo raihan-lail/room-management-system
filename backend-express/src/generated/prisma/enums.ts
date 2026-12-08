@@ -34,7 +34,8 @@ export const BookingStatus = {
   HOME_LEAVE: 'HOME_LEAVE',
   CHECKED_OUT: 'CHECKED_OUT',
   CANCELLED: 'CANCELLED',
-  ARCHIVED: 'ARCHIVED'
+  ARCHIVED: 'ARCHIVED',
+  OVERDUE: 'OVERDUE'
 } as const
 
 export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus]

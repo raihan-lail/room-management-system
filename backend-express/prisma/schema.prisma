@@ -266,6 +266,7 @@ enum BookingStatus {
   CHECKED_OUT
   CANCELLED
   ARCHIVED
+  OVERDUE
 }
 
 enum HomeLeaveStatus {

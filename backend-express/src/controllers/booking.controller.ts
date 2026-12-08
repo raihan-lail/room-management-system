@@ -540,7 +540,19 @@ export async function listBookings(
         return;
       }
 
-      where.status = requestedStatus as BookingStatus;
+      if (requestedStatus === BookingStatus.OVERDUE) {
+        const todayStart = getSiteDateRange(new Date().toISOString().slice(0, 10))!.start;
+        where.AND = [
+          ...(where.AND ?? []),
+          {
+            status: { in: [BookingStatus.IN_HOUSE, BookingStatus.OVERDUE] },
+            endedAt: { lt: todayStart },
+            checkedOutAt: null,
+          },
+        ];
+      } else {
+        where.status = requestedStatus as BookingStatus;
+      }
     }
 
     if (req.query.startedAtFrom || req.query.startedAtTo) {
@@ -595,7 +607,15 @@ export async function listBookings(
         return;
       }
       where.startedAt = { lt: overlapEnd };
-      where.endedAt = { gt: overlapStart };
+      where.OR = [
+        { endedAt: { gt: overlapStart } },
+        { checkedOutAt: { gte: overlapStart } },
+        {
+          status: { in: [BookingStatus.IN_HOUSE, BookingStatus.HOME_LEAVE] },
+          checkedOutAt: null,
+          endedAt: { lte: new Date() },
+        },
+      ];
     }
 
     if (req.query.residentId) {
@@ -880,6 +900,22 @@ export async function exportBookingsToExcel(
       sendError(res, 400, "Invalid booking status filter.");
       return;
     }
+    const selectedStatuses = statusInput.filter((status) => status !== BookingStatus.OVERDUE);
+    const overdueDateRange = getSiteDateRange(new Date().toISOString().slice(0, 10));
+    const statusFilter: Prisma.BookingWhereInput | null = statusInput.includes(BookingStatus.OVERDUE)
+      ? {
+          OR: [
+            ...(selectedStatuses.length ? [{ status: { in: selectedStatuses as BookingStatus[] } }] : []),
+            {
+              status: { in: [BookingStatus.IN_HOUSE, BookingStatus.OVERDUE] },
+              endedAt: { lt: overdueDateRange!.start },
+              checkedOutAt: null,
+            },
+          ],
+        }
+      : selectedStatuses.length
+        ? { status: { in: selectedStatuses as BookingStatus[] } }
+        : null;
 
     const residentFilters: Prisma.ResidentWhereInput = {};
     const residentName = getParam("residentName", "resident_name", "name");
@@ -1025,7 +1061,7 @@ export async function exportBookingsToExcel(
       ...(startedAtFilter ? [{ startedAt: startedAtFilter }] : []),
       ...(checkedInAtFilter ? [{ checkedInAt: checkedInAtFilter }] : []),
       ...(checkedOutAtFilter ? [{ checkedOutAt: checkedOutAtFilter }] : []),
-      ...(statusInput.length ? [{ status: { in: statusInput as BookingStatus[] } }] : []),
+      ...(statusFilter ? [statusFilter] : []),
       ...(Object.keys(residentFilters).length
         ? [{ resident: residentFilters }]
         : []),
@@ -2611,6 +2647,7 @@ export async function updateBooking(
         startedAt: targetStartedAt,
         endedAt: targetEndedAt,
         excludeBookingId: before.id,
+        skipBedStatusCheck: targetBedId === before.bedId,
       });
       if (conflict) {
         throw Object.assign(new Error(conflict), { statusCode: 409 });
@@ -2742,6 +2779,7 @@ export async function extendBooking(
         startedAt: booking.startedAt,
         endedAt: newEndedAt,
         excludeBookingId: booking.id,
+        skipBedStatusCheck: true,
       });
 
       if (conflict) {
