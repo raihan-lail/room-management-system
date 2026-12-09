@@ -235,7 +235,7 @@ model Resident {
   userId      String @unique
   siteId      String
   fullName    String
-  phone       String
+  phone       String?
   gender      Gender
   nationality String?
   mealType    String?

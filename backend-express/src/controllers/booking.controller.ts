@@ -7,6 +7,7 @@ import {
 } from "../generated/prisma/client.js";
 import * as XLSX from "xlsx";
 import argon2 from "argon2";
+import { randomBytes } from "node:crypto";
 
 import { prisma } from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
@@ -18,6 +19,8 @@ import {
   MAX_PAGE_SIZE,
   auditBooking,
   createBookingEvent,
+  deleteBookingDependents,
+  getInitialBookingStatus,
   getSiteBedFilter,
   getSiteBookingFilter,
   getSiteDateRange,
@@ -64,6 +67,7 @@ const BOOKING_IMPORT_STATUSES = new Set<BookingStatus>([
   BookingStatus.CONFIRMED,
   BookingStatus.IN_HOUSE,
   BookingStatus.HOME_LEAVE,
+  BookingStatus.CHECKED_OUT,
   BookingStatus.CANCELLED,
   BookingStatus.ARCHIVED,
 ]);
@@ -1451,13 +1455,18 @@ export async function createBooking(
         });
       }
 
+      const initialStatus = getInitialBookingStatus(startedAt, endedAt);
       const booking = await tx.booking.create({
         data: {
           residentId,
           bedId,
           startedAt,
           endedAt,
-          status: BookingStatus.CONFIRMED,
+          status: initialStatus,
+          ...(initialStatus !== BookingStatus.CONFIRMED ? { checkedInAt: startedAt } : {}),
+          ...(initialStatus === BookingStatus.CHECKED_OUT
+            ? { checkedOutAt: endedAt }
+            : {}),
           notes:
             typeof notes === "string" && notes.trim()
               ? notes.trim()
@@ -1477,12 +1486,13 @@ export async function createBooking(
         bookingId: booking.id,
         actorUserId: req.userId!,
         action: "booking_created",
-        description: "Booking confirmed by receptionist.",
+        description: `Booking created with status ${initialStatus}.`,
         metadata: {
           residentId,
           bedId,
           startedAt: startedAt.toISOString(),
           endedAt: endedAt.toISOString(),
+          status: initialStatus,
         },
       });
 
@@ -1648,7 +1658,7 @@ async function importBookings(
       };
     });
     const requiredHeaders = allowNewResidents
-      ? ["fullname", "email", "password", "gender", "phone", "sitename", "locationname", "floorname", "roomname", "bedname", "started_at", "ended_at"]
+      ? ["fullname", "email", "gender", "sitename", "locationname", "floorname", "roomname", "bedname", "started_at", "ended_at"]
       : ["email", "locationname", "floorname", "roomname", "bedname", "started_at", "ended_at"];
     const headers = new Set(Object.keys(rawRows[0]).map(normalizeHeader));
     const missingHeaders = requiredHeaders.filter((header) => !headers.has(header));
@@ -1664,7 +1674,7 @@ async function importBookings(
       if (!row.email || !isValidEmail(row.email)) issue("A valid email is required.");
       if (!row.locationName || !row.floorName || !row.roomName || !row.bedName) issue("locationName, floorName, roomName, and bedName are required.");
       if (!row.startedAt || !row.endedAt || row.startedAt >= row.endedAt) issue("Valid started_at and ended_at dates are required; ended_at must be after started_at.");
-      if (!BOOKING_IMPORT_STATUSES.has(row.status)) issue("status must be CONFIRMED, IN_HOUSE, HOME_LEAVE, CANCELLED, or ARCHIVED.");
+      if (!BOOKING_IMPORT_STATUSES.has(row.status)) issue("status must be CONFIRMED, IN_HOUSE, HOME_LEAVE, CHECKED_OUT, CANCELLED, or ARCHIVED.");
       if (row.email && seenEmails.has(row.email)) issue("Duplicate email in this Excel file.");
       if (row.email) seenEmails.add(row.email);
     });
@@ -1703,10 +1713,9 @@ async function importBookings(
       if (!user && !allowNewResidents) errors.push({ row: row.row, fullName: row.fullName, message: "No existing resident account was found for this email." });
       if (!user && allowNewResidents) {
         if (!row.fullName) errors.push({ row: row.row, fullName: row.fullName, message: "fullName is required for a new resident." });
-        if (!row.phone) errors.push({ row: row.row, fullName: row.fullName, message: "phone is required for a new resident." });
         if (!row.gender) errors.push({ row: row.row, fullName: row.fullName, message: "gender must be MALE, FEMALE, or OTHER for a new resident." });
         if (!row.siteName) errors.push({ row: row.row, fullName: row.fullName, message: "siteName is required for a new resident." });
-        if (row.password.length < 8) errors.push({ row: row.row, fullName: row.fullName, message: "A password of at least 8 characters is required for a new resident account." });
+        if (row.password && row.password.length < 8) errors.push({ row: row.row, fullName: row.fullName, message: "A password must be at least 8 characters when provided." });
       }
       const bedKey = rowBedKeyFor(row);
       const matches = bedsByKey.get(bedKey) ?? [];
@@ -1727,12 +1736,12 @@ async function importBookings(
         const bed = (bedsByKey.get(bedKey) ?? [])[0];
         let residentId = usersByEmail.get(row.email)?.resident?.id;
         if (!residentId && allowNewResidents) {
-          const password = await argon2.hash(row.password, { type: argon2.argon2id });
+          const password = await argon2.hash(row.password || randomBytes(32).toString("hex"), { type: argon2.argon2id });
           const user = await tx.user.create({
             data: {
               email: row.email, password, isActive: true,
               resident: { create: {
-                siteId: bed.room.floor.location.siteId, fullName: row.fullName, phone: row.phone,
+                siteId: bed.room.floor.location.siteId, fullName: row.fullName, phone: row.phone || null,
                 gender: row.gender!, nationality: row.nationality || null, mealType: row.mealType || null,
                 company: row.company || null, department: row.department || null, title: row.title || null,
               } },
@@ -1746,12 +1755,26 @@ async function importBookings(
         if (conflict) throw Object.assign(new Error(conflict), { importRow: row.row });
         const residentConflict = await validateResidentBookingDates(tx, { residentId, startedAt: row.startedAt!, endedAt: row.endedAt! });
         if (residentConflict) throw Object.assign(new Error(residentConflict), { importRow: row.row });
+        const initialStatus = row.status === BookingStatus.CANCELLED || row.status === BookingStatus.ARCHIVED
+          ? row.status
+          : getInitialBookingStatus(row.startedAt!, row.endedAt!);
         const booking = await tx.booking.create({
-          data: { residentId, bedId: bed.id, startedAt: row.startedAt!, endedAt: row.endedAt!, status: row.status, notes: row.notes || null },
+          data: {
+            residentId,
+            bedId: bed.id,
+            startedAt: row.startedAt!,
+            endedAt: row.endedAt!,
+            status: initialStatus,
+            ...(initialStatus === BookingStatus.IN_HOUSE || initialStatus === BookingStatus.CHECKED_OUT
+              ? { checkedInAt: row.startedAt! }
+              : {}),
+            ...(initialStatus === BookingStatus.CHECKED_OUT ? { checkedOutAt: row.endedAt! } : {}),
+            notes: row.notes || null,
+          },
           select: { id: true, bookingNumber: true, resident: { select: { fullName: true } } },
         });
         await refreshBedStatus(tx, bed.id);
-        await createBookingEvent(tx, { bookingId: booking.id, actorUserId: req.userId!, action: "booking_created", description: `Booking imported from Excel with status ${row.status}.`, metadata: { residentId, bedId: bed.id, startedAt: row.startedAt!.toISOString(), endedAt: row.endedAt!.toISOString(), status: row.status } });
+        await createBookingEvent(tx, { bookingId: booking.id, actorUserId: req.userId!, action: "booking_created", description: `Booking imported from Excel with status ${initialStatus}.`, metadata: { residentId, bedId: bed.id, startedAt: row.startedAt!.toISOString(), endedAt: row.endedAt!.toISOString(), status: initialStatus } });
         imported.push(booking);
       }
       return imported;
@@ -3153,22 +3176,6 @@ export async function sendNearEndReminder(
     console.error("Send near-end reminder error:", error);
     sendError(res, 500, "Failed to send near-end reminder.");
   }
-}
-
-async function deleteBookingDependents(
-  tx: Prisma.TransactionClient,
-  bookingIds: string[]
-): Promise<void> {
-  if (!bookingIds.length) return;
-
-  const where = { bookingId: { in: bookingIds } };
-
-  await tx.bookingChangeRequest.deleteMany({ where });
-  await tx.feedbackToken.deleteMany({ where });
-  await tx.bookingRating.deleteMany({ where });
-  await tx.complaint.deleteMany({ where });
-  await tx.homeLeave.deleteMany({ where });
-  await tx.bookingEvent.deleteMany({ where });
 }
 
 export async function deleteBooking(

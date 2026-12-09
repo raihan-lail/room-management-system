@@ -192,7 +192,9 @@ The hierarchy is persisted as `Site → Location → Floor → Room → Bed`. A 
 
 ```mermaid
 stateDiagram-v2
-  [*] --> CONFIRMED: Booking created
+  [*] --> CONFIRMED: Booking created for a future stay
+  [*] --> IN_HOUSE: Booking created during the stay
+  [*] --> CHECKED_OUT: Booking created after the stay
   CONFIRMED --> IN_HOUSE: Resident checks in
   IN_HOUSE --> HOME_LEAVE: Home leave starts
   HOME_LEAVE --> IN_HOUSE: Resident returns
@@ -206,13 +208,17 @@ stateDiagram-v2
 
 Each booking links a resident to a bed and stores the planned start/end dates, current status, and applicable lifecycle timestamps. Home leave is tracked in a separate `HomeLeave` record, while `BookingEvent` records actions and their actor. The bed's availability/status must remain consistent with the booking lifecycle; exact transitions are enforced by booking endpoints.
 
+Booking creation and Excel imports infer the initial status from the current UTC calendar date: future stays are `CONFIRMED`, stays whose date range includes today are `IN_HOUSE`, and past stays are `CHECKED_OUT`. Current and completed stays receive `checkedInAt` set to the planned start date; completed stays also receive `checkedOutAt` set to the planned end date. Bed status is refreshed after creation, so current stays occupy their beds and expired stays do not.
+
 A home leave can start immediately or on a future date. Future-dated home leaves keep the booking `IN_HOUSE` until the scheduled start date, when a background processor moves the booking to `HOME_LEAVE` and refreshes the bed status. The bed continues to be reported as `HOME_LEAVE` in date-filtered bed views even after the booking's planned end date, until the resident returns.
 
 A resident cannot hold overlapping active bookings. Booking creation, updates, and extensions reject any date range that overlaps the resident's existing `CONFIRMED`, `IN_HOUSE`, or `HOME_LEAVE` bookings, preventing double-booking across beds. A bed whose status is `HOME_LEAVE` is held for the resident and cannot be booked for any dates, and it is excluded from vacant-bed selection and calendar moves, until the resident returns and the bed status changes.
 
-Staff with `bookings.import` can choose either to import bookings for existing residents or import bookings while adding new resident accounts. The existing-resident template matches by email and location, floor, room, and bed; it rejects emails without an active resident account. The add-resident template can create accounts from the supplied profile and hashed password, matching beds by site, location, floor, room, and bed. The optional status field defaults to `CONFIRMED` and accepts `CONFIRMED`, `IN_HOUSE`, `HOME_LEAVE`, `CANCELLED`, or `ARCHIVED`. Both paths validate row data and bed access, record booking events, refresh bed statuses, and write an audit log and completion notification. Each batch is transactional, so a booking conflict prevents the batch from being committed.
+Staff with `bookings.import` can choose either to import bookings for existing residents or import bookings while adding new resident accounts. The existing-resident template matches by email and location, floor, room, and bed; it rejects emails without an active resident account. The add-resident template can create accounts from the supplied profile, with an optional password (a secure random password is generated when omitted), matching beds by site, location, floor, room, and bed. Its optional status field accepts `CONFIRMED`, `IN_HOUSE`, `HOME_LEAVE`, `CHECKED_OUT`, `CANCELLED`, or `ARCHIVED`; date-based status inference applies except that `CANCELLED` and `ARCHIVED` are preserved. Both paths validate row data and bed access, record booking events, refresh bed statuses, and write an audit log and completion notification. Each batch is transactional, so a booking conflict prevents the batch from being committed.
 
 Bookings can be permanently deleted individually or in bulk from the table view. Deletion removes the booking's dependent lifecycle records in one transaction, refreshes the affected bed statuses, and writes an audit log and notification.
+
+Residents with the `resident.delete` permission can also be permanently deleted individually or in bulk from the resident table. Resident deletion removes the login account, notifications, bookings, and booking dependents in one transaction, refreshes affected bed statuses, and writes an audit log and notification.
 
 Booking edits, date extensions, cancellations, archiving, and calendar moves are recorded as `BookingChangeRequest` records. The booking stays unchanged while a request is pending. Staff with `bookings.approve` can approve or reject requests; approval revalidates resident and bed availability before applying edits and refreshing affected bed statuses. Check-in and check-out remain immediate lifecycle operations, while home leave starts immediately for today or earlier and is activated automatically on its scheduled start date when dated in the future. The calendar also lists beds belonging to allocated rooms as full-range `ALLOCATED` blocks labeled with the allocation purpose, and those beds cannot be booked.
 
