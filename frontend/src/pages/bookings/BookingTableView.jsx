@@ -10,6 +10,7 @@ import ConfirmModal from "../../components/modals/ConfirmModal";
 import FlexibleButton from "../../components/FlexibleButtons";
 import PageSizeSelect from "../../components/PageSizeSelect";
 import apiRequest from "../../api/client";
+import useAuth from "../../contexts/useAuth";
 import { COUNTRIES } from "../../data/countries";
 
 const PAGE_SIZE = 10;
@@ -105,6 +106,9 @@ function getPagination(response, currentPage, pageSize) {
 }
 
 export default function BookingTableView() {
+  const { hasPermission } = useAuth();
+  const canDeleteBookings = hasPermission("bookings.delete");
+
   const [bookings, setBookings] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
@@ -139,6 +143,9 @@ export default function BookingTableView() {
   const [checkingOutBooking, setCheckingOutBooking] = useState(null);
   const [cancellingBooking, setCancellingBooking] = useState(null);
   const [cancelReason, setCancelReason] = useState("");
+  const [deletingBooking, setDeletingBooking] = useState(null);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [selectedBookingIds, setSelectedBookingIds] = useState([]);
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
   const [isSavingAction, setIsSavingAction] = useState(false);
@@ -200,6 +207,7 @@ export default function BookingTableView() {
 
       setBookings(getBookings(response));
       setPagination(pageInfo);
+      setSelectedBookingIds([]);
 
       // Protect against a stale page after filtering.
       if (pageInfo.totalPages > 0 && currentPage > pageInfo.totalPages) {
@@ -208,6 +216,7 @@ export default function BookingTableView() {
     } catch (err) {
       setError(err.message || "Failed to load bookings.");
       setBookings([]);
+      setSelectedBookingIds([]);
     } finally {
       setIsLoading(false);
     }
@@ -246,6 +255,38 @@ export default function BookingTableView() {
     pagination.page * pagination.limit,
     pagination.total,
   );
+
+  const tableColumnCount = canDeleteBookings ? 15 : 14;
+
+  const selectedBookingIdSet = useMemo(
+    () => new Set(selectedBookingIds),
+    [selectedBookingIds],
+  );
+  const allVisibleSelected =
+    bookings.length > 0 &&
+    bookings.every((booking) => selectedBookingIdSet.has(booking.id));
+  const someVisibleSelected =
+    !allVisibleSelected &&
+    bookings.some((booking) => selectedBookingIdSet.has(booking.id));
+
+  const toggleBookingSelection = (id) => {
+    setSelectedBookingIds((prev) =>
+      prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id],
+    );
+  };
+
+  const toggleAllVisibleBookings = () => {
+    if (allVisibleSelected) {
+      setSelectedBookingIds((prev) =>
+        prev.filter((id) => !bookings.some((booking) => booking.id === id)),
+      );
+      return;
+    }
+
+    setSelectedBookingIds((prev) => [
+      ...new Set([...prev, ...bookings.map((booking) => booking.id)]),
+    ]);
+  };
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({
@@ -311,6 +352,51 @@ export default function BookingTableView() {
     }
   };
 
+  const deleteSingleBooking = async () => {
+    if (!deletingBooking) return;
+
+    setIsSavingAction(true);
+    setActionError("");
+
+    try {
+      await apiRequest(`/api/booking/${deletingBooking.id}`, {
+        method: "DELETE",
+      });
+      setActionSuccess(
+        `Booking ${deletingBooking.bookingNumber || ""} deleted.`,
+      );
+      setDeletingBooking(null);
+      await handleBookingChanged();
+    } catch (err) {
+      setActionError(err.message || "Failed to delete booking.");
+    } finally {
+      setIsSavingAction(false);
+    }
+  };
+
+  const deleteSelectedBookings = async () => {
+    if (!selectedBookingIds.length) return;
+
+    const count = selectedBookingIds.length;
+    setIsSavingAction(true);
+    setActionError("");
+
+    try {
+      await apiRequest("/api/booking", {
+        method: "DELETE",
+        body: JSON.stringify({ ids: selectedBookingIds }),
+      });
+      setActionSuccess(`${count} bookings deleted.`);
+      setIsBulkDeleteOpen(false);
+      setSelectedBookingIds([]);
+      await handleBookingChanged();
+    } catch (err) {
+      setActionError(err.message || "Failed to delete bookings.");
+    } finally {
+      setIsSavingAction(false);
+    }
+  };
+
   const submitCancellation = async (event) => {
     event.preventDefault();
     if (!cancellingBooking) return;
@@ -339,7 +425,7 @@ export default function BookingTableView() {
     });
   };
 
-  const getBookingActions = (booking) => {
+  const getStatusBookingActions = (booking) => {
     if (booking.status === "CONFIRMED") {
       return [
         {
@@ -417,6 +503,26 @@ export default function BookingTableView() {
     return [];
   };
 
+  const getBookingActions = (booking) => {
+    const actions = getStatusBookingActions(booking);
+
+    if (!canDeleteBookings) return actions;
+
+    return [
+      ...actions,
+      {
+        label: "Delete",
+        icon: "bi bi-trash",
+        danger: true,
+        permission: "bookings.delete",
+        onClick: () => {
+          setActionError("");
+          setDeletingBooking(booking);
+        },
+      },
+    ];
+  };
+
   return (
     <MainLayout>
       <div className="dashboard">
@@ -445,6 +551,17 @@ export default function BookingTableView() {
           </label>
 
           <div className="bookings-toolbar__actions">
+            {selectedBookingIds.length > 0 && (
+              <FlexibleButton
+                permission="bookings.delete"
+                className="btn btn-danger"
+                onClick={() => setIsBulkDeleteOpen(true)}
+              >
+                <i className="bi bi-trash" aria-hidden="true" />
+                Delete Selected ({selectedBookingIds.length})
+              </FlexibleButton>
+            )}
+
             <label className="calendar-date-filter">
               <span>Status</span>
               <select
@@ -530,6 +647,23 @@ export default function BookingTableView() {
             <table className="office-table">
               <thead>
                 <tr>
+                  {canDeleteBookings && (
+                    <th className="table-col-check">
+                      <input
+                        type="checkbox"
+                        className="table-checkbox"
+                        aria-label="Select all bookings on this page"
+                        checked={allVisibleSelected}
+                        disabled={isLoading || bookings.length === 0}
+                        onChange={toggleAllVisibleBookings}
+                        ref={(element) => {
+                          if (element) {
+                            element.indeterminate = someVisibleSelected;
+                          }
+                        }}
+                      />
+                    </th>
+                  )}
                   <th>
                     <button
                       type="button"
@@ -659,19 +793,31 @@ export default function BookingTableView() {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan={15} className="muted">
+                    <td colSpan={tableColumnCount} className="muted">
                       Loading bookings...
                     </td>
                   </tr>
                 ) : bookings.length === 0 ? (
                   <tr>
-                    <td colSpan={15} className="muted">
+                    <td colSpan={tableColumnCount} className="muted">
                       No bookings found.
                     </td>
                   </tr>
                 ) : (
                   bookings.map((booking) => (
                     <tr key={booking.id}>
+                      {canDeleteBookings && (
+                        <td className="table-col-check">
+                          <input
+                            type="checkbox"
+                            className="table-checkbox"
+                            aria-label={`Select booking ${booking.bookingNumber || ""}`}
+                            checked={selectedBookingIdSet.has(booking.id)}
+                            onChange={() => toggleBookingSelection(booking.id)}
+                          />
+                        </td>
+                      )}
+
                       <td>
                         <strong>{booking.bookingNumber || "-"}</strong>
                       </td>
@@ -861,6 +1007,28 @@ export default function BookingTableView() {
           confirmLabel="Archive"
           onClose={() => setArchivingBooking(null)}
           onConfirm={() => performBookingAction(archivingBooking, "archive")}
+        />
+      )}
+
+      {deletingBooking && (
+        <ConfirmModal
+          title="Delete booking"
+          message={`Permanently delete the booking for ${deletingBooking.resident?.fullName || "this resident"}? This cannot be undone.`}
+          confirmLabel="Delete"
+          danger
+          onClose={() => setDeletingBooking(null)}
+          onConfirm={deleteSingleBooking}
+        />
+      )}
+
+      {isBulkDeleteOpen && (
+        <ConfirmModal
+          title="Delete selected bookings"
+          message={`Permanently delete ${selectedBookingIds.length} selected bookings? This cannot be undone.`}
+          confirmLabel="Delete"
+          danger
+          onClose={() => setIsBulkDeleteOpen(false)}
+          onConfirm={deleteSelectedBookings}
         />
       )}
 

@@ -199,6 +199,10 @@ const permissions = [
     description:"export bookings in excel/csv"
   },
   {
+    name:"bookings.delete",
+    description:"hard delete bookings"
+  },
+  {
     name:"home-leave.export",
     description:"export home leaves in excel/csv"
   },
