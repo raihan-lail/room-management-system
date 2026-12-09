@@ -5097,6 +5097,53 @@ textarea,
   text-decoration: none;
 }
 
+.import-fields {
+  display: flex;
+  flex-direction: column;
+
+  gap: 6px;
+
+  padding: 10px 12px;
+
+  border: 1px solid var(--brand-soft);
+  border-radius: 8px;
+}
+
+.import-fields__group {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 8px;
+}
+
+.import-fields__label {
+  flex: 0 0 64px;
+
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+
+  color: var(--brand-bold);
+}
+
+.import-fields__list {
+  margin: 0;
+
+  font-size: 12px;
+  line-height: 18px;
+
+  color: #475569;
+}
+
+.import-fields__note {
+  margin: 2px 0 0;
+
+  font-size: 12px;
+  line-height: 18px;
+
+  color: #475569;
+}
+
 .import-file {
   display: flex;
   align-items: center;

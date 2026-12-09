@@ -793,6 +793,8 @@ export default function GuestManagement() {
           title="Bulk Import Residents"
           templatePath="/excel/resident_import_template.xlsx"
           templateHint="Download the template, add your residents, then upload the completed .xlsx file."
+          requiredFields={["fullName", "email", "password", "gender", "siteName"]}
+          optionalFields={["mealType", "phone", "nationality", "company", "department", "title"]}
           endpoint="/api/resident/import"
           entityLabel="Residents"
           successMessage={(result) =>
