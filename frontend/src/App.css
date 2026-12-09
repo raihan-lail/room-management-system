@@ -1538,6 +1538,19 @@ textarea,
   white-space: nowrap;
 }
 
+.office-table .table-col-check {
+  width: 44px;
+  text-align: center;
+}
+
+.table-checkbox {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--brand-nav);
+  cursor: pointer;
+}
+
 .office-table thead th {
   position: sticky;
   top: 0;
