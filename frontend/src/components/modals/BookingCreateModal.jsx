@@ -26,7 +26,7 @@ const EMPTY_NEW_RESIDENT = {
   gender: "",
   siteId: "",
   nationality: "",
-  mealType: "REGULAR",
+  mealType: "",
   company: "",
   department: "",
   title: "",
@@ -422,7 +422,6 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
       if (
         !newResident.fullName.trim() ||
         !newResident.email.trim() ||
-        !newResident.phone.trim() ||
         !newResident.gender ||
         !newResident.siteId 
        
@@ -488,7 +487,7 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
             email: newResident.email.trim(),
             siteId: newResident.siteId,
             fullName: newResident.fullName.trim(),
-            phone: newResident.phone.trim(),
+            phone: newResident.phone.trim() || null,
             gender: newResident.gender,
             nationality: newResident.nationality.trim() || undefined,
             mealType: newResident.mealType || undefined,
@@ -738,10 +737,9 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
                       label: "Phone",
                       type: "tel",
                       placeholder: "+6281234567890",
-                      required: true,
                       pattern: "\\+[1-9][0-9]{6,14}",
                       title: "Enter an international number starting with +, followed by 7 to 15 digits.",
-                      helpText: "Must be started with +62 (or other countries format)",
+                      helpText: "Optional. If provided, use an international number starting with +.",
                     }}
                     value={newResident.phone}
                     onChange={handleNewResidentChange}
@@ -793,8 +791,7 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
                       name: "mealType",
                       label: "Meal Type",
                       type: "text",
-                      
-                      
+                      helpText: "Optional.",
                     }}
                     value={newResident.mealType}
                     onChange={handleNewResidentChange}

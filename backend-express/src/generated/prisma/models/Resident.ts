@@ -206,7 +206,7 @@ export type ResidentGroupByOutputType = {
   userId: string
   siteId: string
   fullName: string
-  phone: string
+  phone: string | null
   gender: $Enums.Gender
   nationality: string | null
   mealType: string | null
@@ -244,7 +244,7 @@ export type ResidentWhereInput = {
   userId?: Prisma.StringFilter<"Resident"> | string
   siteId?: Prisma.StringFilter<"Resident"> | string
   fullName?: Prisma.StringFilter<"Resident"> | string
-  phone?: Prisma.StringFilter<"Resident"> | string
+  phone?: Prisma.StringNullableFilter<"Resident"> | string | null
   gender?: Prisma.EnumGenderFilter<"Resident"> | $Enums.Gender
   nationality?: Prisma.StringNullableFilter<"Resident"> | string | null
   mealType?: Prisma.StringNullableFilter<"Resident"> | string | null
@@ -264,7 +264,7 @@ export type ResidentOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   siteId?: Prisma.SortOrder
   fullName?: Prisma.SortOrder
-  phone?: Prisma.SortOrder
+  phone?: Prisma.SortOrderInput | Prisma.SortOrder
   gender?: Prisma.SortOrder
   nationality?: Prisma.SortOrderInput | Prisma.SortOrder
   mealType?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -287,7 +287,7 @@ export type ResidentWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.ResidentWhereInput | Prisma.ResidentWhereInput[]
   siteId?: Prisma.StringFilter<"Resident"> | string
   fullName?: Prisma.StringFilter<"Resident"> | string
-  phone?: Prisma.StringFilter<"Resident"> | string
+  phone?: Prisma.StringNullableFilter<"Resident"> | string | null
   gender?: Prisma.EnumGenderFilter<"Resident"> | $Enums.Gender
   nationality?: Prisma.StringNullableFilter<"Resident"> | string | null
   mealType?: Prisma.StringNullableFilter<"Resident"> | string | null
@@ -307,7 +307,7 @@ export type ResidentOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   siteId?: Prisma.SortOrder
   fullName?: Prisma.SortOrder
-  phone?: Prisma.SortOrder
+  phone?: Prisma.SortOrderInput | Prisma.SortOrder
   gender?: Prisma.SortOrder
   nationality?: Prisma.SortOrderInput | Prisma.SortOrder
   mealType?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -330,7 +330,7 @@ export type ResidentScalarWhereWithAggregatesInput = {
   userId?: Prisma.StringWithAggregatesFilter<"Resident"> | string
   siteId?: Prisma.StringWithAggregatesFilter<"Resident"> | string
   fullName?: Prisma.StringWithAggregatesFilter<"Resident"> | string
-  phone?: Prisma.StringWithAggregatesFilter<"Resident"> | string
+  phone?: Prisma.StringNullableWithAggregatesFilter<"Resident"> | string | null
   gender?: Prisma.EnumGenderWithAggregatesFilter<"Resident"> | $Enums.Gender
   nationality?: Prisma.StringNullableWithAggregatesFilter<"Resident"> | string | null
   mealType?: Prisma.StringNullableWithAggregatesFilter<"Resident"> | string | null
@@ -345,7 +345,7 @@ export type ResidentScalarWhereWithAggregatesInput = {
 export type ResidentCreateInput = {
   id?: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -365,7 +365,7 @@ export type ResidentUncheckedCreateInput = {
   userId: string
   siteId: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -381,7 +381,7 @@ export type ResidentUncheckedCreateInput = {
 export type ResidentUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -401,7 +401,7 @@ export type ResidentUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   siteId?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -419,7 +419,7 @@ export type ResidentCreateManyInput = {
   userId: string
   siteId: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -434,7 +434,7 @@ export type ResidentCreateManyInput = {
 export type ResidentUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -451,7 +451,7 @@ export type ResidentUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   siteId?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -629,7 +629,7 @@ export type ResidentUpdateOneRequiredWithoutBookingsNestedInput = {
 export type ResidentCreateWithoutUserInput = {
   id?: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -647,7 +647,7 @@ export type ResidentUncheckedCreateWithoutUserInput = {
   id?: string
   siteId: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -679,7 +679,7 @@ export type ResidentUpdateToOneWithWhereWithoutUserInput = {
 export type ResidentUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -697,7 +697,7 @@ export type ResidentUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   siteId?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -713,7 +713,7 @@ export type ResidentUncheckedUpdateWithoutUserInput = {
 export type ResidentCreateWithoutSiteInput = {
   id?: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -731,7 +731,7 @@ export type ResidentUncheckedCreateWithoutSiteInput = {
   id?: string
   userId: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -778,7 +778,7 @@ export type ResidentScalarWhereInput = {
   userId?: Prisma.StringFilter<"Resident"> | string
   siteId?: Prisma.StringFilter<"Resident"> | string
   fullName?: Prisma.StringFilter<"Resident"> | string
-  phone?: Prisma.StringFilter<"Resident"> | string
+  phone?: Prisma.StringNullableFilter<"Resident"> | string | null
   gender?: Prisma.EnumGenderFilter<"Resident"> | $Enums.Gender
   nationality?: Prisma.StringNullableFilter<"Resident"> | string | null
   mealType?: Prisma.StringNullableFilter<"Resident"> | string | null
@@ -793,7 +793,7 @@ export type ResidentScalarWhereInput = {
 export type ResidentCreateWithoutBookingsInput = {
   id?: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -812,7 +812,7 @@ export type ResidentUncheckedCreateWithoutBookingsInput = {
   userId: string
   siteId: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -843,7 +843,7 @@ export type ResidentUpdateToOneWithWhereWithoutBookingsInput = {
 export type ResidentUpdateWithoutBookingsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -862,7 +862,7 @@ export type ResidentUncheckedUpdateWithoutBookingsInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   siteId?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -878,7 +878,7 @@ export type ResidentCreateManySiteInput = {
   id?: string
   userId: string
   fullName: string
-  phone: string
+  phone?: string | null
   gender: $Enums.Gender
   nationality?: string | null
   mealType?: string | null
@@ -893,7 +893,7 @@ export type ResidentCreateManySiteInput = {
 export type ResidentUpdateWithoutSiteInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -911,7 +911,7 @@ export type ResidentUncheckedUpdateWithoutSiteInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -928,7 +928,7 @@ export type ResidentUncheckedUpdateManyWithoutSiteInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   fullName?: Prisma.StringFieldUpdateOperationsInput | string
-  phone?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   gender?: Prisma.EnumGenderFieldUpdateOperationsInput | $Enums.Gender
   nationality?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mealType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1075,7 +1075,7 @@ export type $ResidentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     userId: string
     siteId: string
     fullName: string
-    phone: string
+    phone: string | null
     gender: $Enums.Gender
     nationality: string | null
     mealType: string | null

@@ -1,7 +1,7 @@
 import  { Router } from "express";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { requirePermission } from "../middleware/permission.middleware.js";
-import { createResident, deactivateResident, exportResidentsToExcel, getResident, importResidentsFromExcel, listResidents, updateResident } from "../controllers/resident.controller.js";
+import { bulkDeleteResidents, createResident, deleteResident, exportResidentsToExcel, getResident, importResidentsFromExcel, listResidents, updateResident } from "../controllers/resident.controller.js";
 import { upload } from "../utils/excel.js";
 
 
@@ -14,6 +14,7 @@ residentRouter.post("/import", requirePermission("resident.import"), upload.sing
 residentRouter.get("/export", requirePermission('resident.export'), exportResidentsToExcel);
 residentRouter.get("/:id", requirePermission("resident.read"), getResident);
 residentRouter.patch("/:id", requirePermission("resident.manage"), updateResident);
-residentRouter.delete("/:id", requirePermission("resident.manage"), deactivateResident);
+residentRouter.delete("/", requirePermission("resident.delete"), bulkDeleteResidents);
+residentRouter.delete("/:id", requirePermission("resident.delete"), deleteResident);
 
 export default residentRouter;

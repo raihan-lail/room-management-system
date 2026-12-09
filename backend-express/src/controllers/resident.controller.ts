@@ -23,6 +23,11 @@ import {
   residentSiteFilter,
   residentSiteScope,
 } from "../helpers/resident.helper.js";
+import {
+  deleteBookingDependents,
+  MAX_PAGE_SIZE,
+  refreshBedStatus,
+} from "../helpers/booking.helper.js";
 
 const RESIDENT_SORT_KEYS = new Set([
   "fullName",
@@ -237,14 +242,19 @@ export async function createResident(req: AuthRequest, res: Response) {
     }
 
     if (
+      phone != null && typeof phone !== "string" ||
       nationality != null && typeof nationality !== "string" ||
       company != null && typeof company !== "string" ||
       department != null && typeof department !== "string" ||
       title != null && typeof title !== "string"
     ) {
       return res.status(400).json({
-        message: "Nationality, company, department, and title must be strings.",
+        message: "Phone, nationality, company, department, and title must be strings when provided.",
       });
+    }
+
+    if (typeof phone === "string" && phone.trim().length > 50) {
+      return res.status(400).json({ message: "Phone cannot exceed 50 characters." });
     }
 
     
@@ -299,7 +309,7 @@ export async function createResident(req: AuthRequest, res: Response) {
           siteId,
           fullName: fullName.trim(),
           gender,
-          phone,
+          phone: optionalString(phone) ?? null,
           
           nationality: optionalString(nationality) ?? null,
           mealType: mealType ?? null,
@@ -487,9 +497,38 @@ export async function updateResident(req: AuthRequest, res: Response) {
   }
 }
 
-// DELETE /api/residents/:id
-// Deactivate the login account instead of deleting historical resident data.
-export async function deactivateResident(
+async function deleteResidentRecords(
+  tx: Prisma.TransactionClient,
+  residents: Array<{ id: string; userId: string }>,
+): Promise<void> {
+  if (!residents.length) return;
+
+  const residentIds = residents.map((resident) => resident.id);
+  const userIds = residents.map((resident) => resident.userId);
+  const bookings = await tx.booking.findMany({
+    where: { residentId: { in: residentIds } },
+    select: { id: true, bedId: true },
+  });
+  const bookingIds = bookings.map((booking) => booking.id);
+
+  if (bookingIds.length) {
+    await deleteBookingDependents(tx, bookingIds);
+    await tx.booking.deleteMany({ where: { id: { in: bookingIds } } });
+  }
+
+  await tx.notification.deleteMany({ where: { userId: { in: userIds } } });
+  await tx.resident.deleteMany({ where: { id: { in: residentIds } } });
+  await tx.user.deleteMany({ where: { id: { in: userIds } } });
+
+  const bedIds = [...new Set(bookings.map((booking) => booking.bedId))];
+  for (const bedId of bedIds) {
+    await refreshBedStatus(tx, bedId);
+  }
+}
+
+// DELETE /api/resident/:id
+// Permanently delete the resident, login account, and dependent records.
+export async function deleteResident(
   req: AuthRequest,
   res: Response,
 ) {
@@ -497,58 +536,150 @@ export async function deactivateResident(
     const actor = await getActorOrRespond(req, res);
     if (!actor) return;
 
-    const id = req.params.id as string;
-
-    const resident = await prisma.resident.findFirst({
-      where: {
-        id,
-        ...residentSiteFilter(actor),
-      },
-      include: {
-        user: {
-          select: { id: true, email: true, isActive: true },
+    const resident = await prisma.$transaction(async (tx) => {
+      const existing = await tx.resident.findFirst({
+        where: {
+          id: req.params.id as string,
+          ...residentSiteFilter(actor),
         },
-      },
-    });
-
-    if (!resident) {
-      return res.status(404).json({ message: "Resident not found" });
-    }
-
-    if (!resident.user.isActive) {
-      return res.status(409).json({
-        message: "This resident account is already inactive.",
+        select: {
+          id: true,
+          userId: true,
+          fullName: true,
+          user: { select: { email: true } },
+        },
       });
-    }
 
-    await prisma.user.update({
-      where: { id: resident.userId },
-      data: { isActive: false },
+      if (!existing) {
+        throw Object.assign(new Error("Resident not found"), {
+          statusCode: 404,
+        });
+      }
+
+      await deleteResidentRecords(tx, [existing]);
+      return existing;
     });
 
     await notifyActor(req, {
-      title: "Resident Deactivated",
-      message: `Resident ${resident.fullName}'s account was deactivated.`,
+      title: "Resident Deleted",
+      message: `Resident ${resident.fullName} was permanently deleted.`,
       type: "WARNING",
     });
 
     await auditActor(req, actor, {
-      action: "deactivate",
+      action: "delete",
       resource: "resident",
       resourceId: resident.id,
-      description: `Resident ${resident.fullName}'s account deactivated`,
+      description: `Resident ${resident.fullName} permanently deleted`,
       before: resident,
-      after: {
-        residentId: resident.id,
-        userId: resident.userId,
-        isActive: false,
-      },
     });
 
     return res.json({
-      message: "Resident account deactivated successfully.",
+      message: "Resident deleted successfully.",
     });
   } catch (error) {
+    const statusCode =
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+        ? error.statusCode
+        : 0;
+
+    if (statusCode) {
+      return res.status(statusCode).json({ message: (error as Error).message });
+    }
+
+    return handlePrismaError(error, res, {
+      notFound: "Resident not found",
+    });
+  }
+}
+
+export async function bulkDeleteResidents(
+  req: AuthRequest,
+  res: Response,
+) {
+  try {
+    const actor = await getActorOrRespond(req, res);
+    if (!actor) return;
+
+    const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const ids = [
+      ...new Set<string>(
+        rawIds.filter(
+          (id: unknown): id is string =>
+            typeof id === "string" && id.trim().length > 0,
+        ),
+      ),
+    ];
+
+    if (!ids.length) {
+      return res.status(400).json({
+        message: "Select at least one resident to delete.",
+      });
+    }
+
+    if (ids.length > MAX_PAGE_SIZE) {
+      return res.status(400).json({
+        message: `A maximum of ${MAX_PAGE_SIZE} residents can be deleted at once.`,
+      });
+    }
+
+    const residents = await prisma.$transaction(async (tx) => {
+      const existing = await tx.resident.findMany({
+        where: {
+          id: { in: ids },
+          ...residentSiteFilter(actor),
+        },
+        select: {
+          id: true,
+          userId: true,
+          fullName: true,
+        },
+      });
+
+      if (existing.length !== ids.length) {
+        throw Object.assign(
+          new Error("One or more residents were not found."),
+          { statusCode: 404 },
+        );
+      }
+
+      await deleteResidentRecords(tx, existing);
+      return existing;
+    });
+
+    await notifyActor(req, {
+      title: "Residents Deleted",
+      message: `${residents.length} residents were permanently deleted.`,
+      type: "WARNING",
+    });
+
+    await auditActor(req, actor, {
+      action: "delete",
+      resource: "resident",
+      description: `${residents.length} residents permanently deleted`,
+      before: residents,
+    });
+
+    return res.json({
+      message: `${residents.length} residents deleted successfully.`,
+      deleted: residents.length,
+    });
+  } catch (error) {
+    const statusCode =
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+        ? error.statusCode
+        : 0;
+
+    if (statusCode) {
+      return res.status(statusCode).json({ message: (error as Error).message });
+    }
+
     return handlePrismaError(error, res, {
       notFound: "Resident not found",
     });
@@ -626,7 +757,6 @@ export async function importResidentsFromExcel(
       "fullname",
       "email",
       "password",
-      "phone",
       "gender",
 "mealtype",
       "sitename",
@@ -842,7 +972,7 @@ export async function importResidentsFromExcel(
                 create: {
                   siteId,
                   fullName: resident.fullName,
-                  phone: resident.phone ,
+                  phone: resident.phone || null,
                   gender: resident.gender as Gender,
                   nationality: resident.nationality ,
                   company: resident.company ,
