@@ -167,6 +167,10 @@ const permissions = [
     description: "create and update residents",
   },
   {
+    name: "resident.delete",
+    description: "permanently delete residents",
+  },
+  {
     name: "employees.assign_roles",
     description: "Assign roles to employees",
   },

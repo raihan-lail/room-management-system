@@ -24,6 +24,23 @@ export const IN_HOUSE_STATUSES: BookingStatus[] = [
   BookingStatus.HOME_LEAVE,
 ];
 
+export function getInitialBookingStatus(
+  startedAt: Date,
+  endedAt: Date,
+  now = new Date(),
+): BookingStatus {
+  const dateKey = (date: Date) => Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+  );
+  const today = dateKey(now);
+
+  if (today < dateKey(startedAt)) return BookingStatus.CONFIRMED;
+  if (today > dateKey(endedAt)) return BookingStatus.CHECKED_OUT;
+  return BookingStatus.IN_HOUSE;
+}
+
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 
@@ -222,6 +239,22 @@ export async function createBookingEvent(
       metadata: input.metadata,
     },
   });
+}
+
+export async function deleteBookingDependents(
+  tx: Prisma.TransactionClient,
+  bookingIds: string[]
+): Promise<void> {
+  if (!bookingIds.length) return;
+
+  const where = { bookingId: { in: bookingIds } };
+
+  await tx.bookingChangeRequest.deleteMany({ where });
+  await tx.feedbackToken.deleteMany({ where });
+  await tx.bookingRating.deleteMany({ where });
+  await tx.complaint.deleteMany({ where });
+  await tx.homeLeave.deleteMany({ where });
+  await tx.bookingEvent.deleteMany({ where });
 }
 
 export async function validateBookingDates(

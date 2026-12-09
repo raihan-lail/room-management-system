@@ -7,6 +7,7 @@ import ConfirmModal from "../../components/modals/ConfirmModal";
 import ExportModal from "../../components/modals/ExportModal";
 import ImportModal from "../../components/modals/ImportModal";
 import apiRequest from "../../api/client";
+import useAuth from "../../contexts/useAuth";
 import FlexibleButton from "../../components/FlexibleButtons";
 import PageSizeSelect from "../../components/PageSizeSelect";
 import { COUNTRIES } from "../../data/countries";
@@ -92,10 +93,9 @@ function buildResidentSchema({ isEdit, siteOptions }) {
               label: "Phone",
               type: "tel",
               placeholder: "+6281234567890",
-              required: true,
               pattern: "\\+[1-9][0-9]{6,14}",
               title: "Enter an international number starting with +, followed by 7 to 15 digits.",
-              helpText: "Must be started with +62 (or other countries format)",
+              helpText: "Optional. If provided, use an international number starting with +.",
             },
             {
               name: "gender",
@@ -125,8 +125,7 @@ function buildResidentSchema({ isEdit, siteOptions }) {
         name: "mealType",
         label: "Meal Type",
         type: "text",
-        
-        required: true,
+        helpText: "Optional.",
       },
       {
         name: "company",
@@ -164,6 +163,9 @@ function toResidentFormValues(resident) {
 
 export default function GuestManagement() {
   const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const canDeleteResidents = hasPermission("resident.delete");
+
   const [residents, setResidents] = useState([]);
   const [sites, setSites] = useState([]);
   const [pagination, setPagination] = useState({
@@ -179,6 +181,8 @@ export default function GuestManagement() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
   const [deletingRow, setDeletingRow] = useState(null);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [selectedResidentIds, setSelectedResidentIds] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [search, setSearch] = useState("");
@@ -217,6 +221,7 @@ export default function GuestManagement() {
 
       setResidents(getResidentList(response));
       setPagination(pageInfo);
+      setSelectedResidentIds([]);
 
       // Protect against a stale page after deletion or filtering.
       if (pageInfo.totalPages > 0 && currentPage > pageInfo.totalPages) {
@@ -225,6 +230,7 @@ export default function GuestManagement() {
     } catch (err) {
       setError(err.message || "Failed to load residents");
       setResidents([]);
+      setSelectedResidentIds([]);
     } finally {
       setIsLoading(false);
     }
@@ -358,6 +364,8 @@ export default function GuestManagement() {
   };
 
   const handleDeleteResident = async () => {
+    if (!deletingRow) return;
+
     setError("");
 
     try {
@@ -365,14 +373,33 @@ export default function GuestManagement() {
 
       setDeletingRow(null);
 
-      // Reload the previous page if its last resident was deactivated.
+      // Reload the previous page if its last resident was deleted.
       if (residents.length === 1 && currentPage > 1) {
         setCurrentPage((page) => page - 1);
       } else {
         await loadResidents();
       }
     } catch (err) {
-      setError(err.message || "Failed to deactivate resident");
+      setError(err.message || "Failed to delete resident");
+    }
+  };
+
+  const handleDeleteSelectedResidents = async () => {
+    if (!selectedResidentIds.length) return;
+
+    setError("");
+
+    try {
+      await apiRequest("/api/resident", {
+        method: "DELETE",
+        body: JSON.stringify({ ids: selectedResidentIds }),
+      });
+
+      setIsBulkDeleteOpen(false);
+      setSelectedResidentIds([]);
+      await loadResidents();
+    } catch (err) {
+      setError(err.message || "Failed to delete residents");
     }
   };
 
@@ -402,6 +429,38 @@ export default function GuestManagement() {
     pagination.page * pagination.pageSize,
     pagination.total,
   );
+
+  const tableColumnCount = canDeleteResidents ? 12 : 11;
+
+  const selectedResidentIdSet = useMemo(
+    () => new Set(selectedResidentIds),
+    [selectedResidentIds],
+  );
+  const allVisibleSelected =
+    residents.length > 0 &&
+    residents.every((resident) => selectedResidentIdSet.has(resident.id));
+  const someVisibleSelected =
+    !allVisibleSelected &&
+    residents.some((resident) => selectedResidentIdSet.has(resident.id));
+
+  const toggleResidentSelection = (id) => {
+    setSelectedResidentIds((prev) =>
+      prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id],
+    );
+  };
+
+  const toggleAllVisibleResidents = () => {
+    if (allVisibleSelected) {
+      setSelectedResidentIds((prev) =>
+        prev.filter((id) => !residents.some((resident) => resident.id === id)),
+      );
+      return;
+    }
+
+    setSelectedResidentIds((prev) => [
+      ...new Set([...prev, ...residents.map((resident) => resident.id)]),
+    ]);
+  };
 
   const handleSearchChange = (value) => {
     setSearch(value);
@@ -436,6 +495,17 @@ export default function GuestManagement() {
           </label>
 
           <div className="bookings-toolbar__actions">
+            {selectedResidentIds.length > 0 && (
+              <FlexibleButton
+                permission="resident.delete"
+                className="btn btn-danger"
+                onClick={() => setIsBulkDeleteOpen(true)}
+              >
+                <i className="bi bi-trash" aria-hidden="true" />
+                Delete Selected ({selectedResidentIds.length})
+              </FlexibleButton>
+            )}
+
             <FlexibleButton
               permission="resident.manage"
               className="btn btn-primary"
@@ -472,6 +542,23 @@ export default function GuestManagement() {
             <table className="office-table">
               <thead>
                 <tr>
+                  {canDeleteResidents && (
+                    <th className="table-col-check">
+                      <input
+                        type="checkbox"
+                        className="table-checkbox"
+                        aria-label="Select all residents on this page"
+                        checked={allVisibleSelected}
+                        disabled={isLoading || residents.length === 0}
+                        onChange={toggleAllVisibleResidents}
+                        ref={(element) => {
+                          if (element) {
+                            element.indeterminate = someVisibleSelected;
+                          }
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="table-col-no">No</th>
                   <th>
                     <button
@@ -570,19 +657,31 @@ export default function GuestManagement() {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan="11" className="muted">
+                    <td colSpan={tableColumnCount} className="muted">
                       Loading residents...
                     </td>
                   </tr>
                 ) : residents.length === 0 ? (
                   <tr>
-                    <td colSpan="11" className="muted">
+                    <td colSpan={tableColumnCount} className="muted">
                       No residents found.
                     </td>
                   </tr>
                 ) : (
                   residents.map((resident, index) => (
                     <tr key={resident.id}>
+                      {canDeleteResidents && (
+                        <td className="table-col-check">
+                          <input
+                            type="checkbox"
+                            className="table-checkbox"
+                            aria-label={`Select resident ${resident.fullName || ""}`}
+                            checked={selectedResidentIdSet.has(resident.id)}
+                            onChange={() => toggleResidentSelection(resident.id)}
+                          />
+                        </td>
+                      )}
+
                       <td className="table-col-no">{startRow + index}</td>
 
                       <td>{resident.fullName || "-"}</td>
@@ -607,11 +706,24 @@ export default function GuestManagement() {
                         <TableRowActions
                           label="resident"
                           rowLabel={resident.fullName}
-                          permission="resident.manage"
+                          permission={["resident.manage", "resident.delete"]}
                           viewPermission="resident.read"
                           onView={() => navigate(`/guests/${resident.id}`)}
-                          onEdit={() => setEditingRow(resident)}
-                          onDelete={() => setDeletingRow(resident)}
+                          actions={[
+                            {
+                              label: "Edit",
+                              icon: "bi bi-pencil-square",
+                              permission: "resident.manage",
+                              onClick: () => setEditingRow(resident),
+                            },
+                            {
+                              label: "Delete",
+                              icon: "bi bi-trash",
+                              danger: true,
+                              permission: "resident.delete",
+                              onClick: () => setDeletingRow(resident),
+                            },
+                          ]}
                         />
                       </td>
                     </tr>
@@ -715,12 +827,23 @@ export default function GuestManagement() {
 
       {deletingRow && (
         <ConfirmModal
-          title="Deactivate Resident"
-          message={`Deactivate ${deletingRow.fullName || "this resident"}? Their login account will be disabled.`}
-          confirmLabel="Deactivate"
+          title="Delete Resident"
+          message={`Permanently delete ${deletingRow.fullName || "this resident"}? Their login account, bookings, and related records will also be deleted. This cannot be undone.`}
+          confirmLabel="Delete"
           danger
           onClose={() => setDeletingRow(null)}
           onConfirm={handleDeleteResident}
+        />
+      )}
+
+      {isBulkDeleteOpen && (
+        <ConfirmModal
+          title="Delete Selected Residents"
+          message={`Permanently delete ${selectedResidentIds.length} selected residents? Their login accounts, bookings, and related records will also be deleted. This cannot be undone.`}
+          confirmLabel="Delete"
+          danger
+          onClose={() => setIsBulkDeleteOpen(false)}
+          onConfirm={handleDeleteSelectedResidents}
         />
       )}
     </MainLayout>
