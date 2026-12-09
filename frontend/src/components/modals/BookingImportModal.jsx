@@ -7,6 +7,8 @@ const IMPORT_OPTIONS = {
     templatePath: "/excel/booking_import_template.xlsx",
     templateTitle: "Existing resident template",
     templateHint: "Use an active resident’s email. Status defaults to CONFIRMED when left blank.",
+    requiredFields: ["email", "locationName", "floorName", "roomName", "bedName", "started_at", "ended_at"],
+    optionalFields: ["notes"],
     endpoint: "/api/booking/import/existing-residents",
   },
   addResidents: {
@@ -14,6 +16,8 @@ const IMPORT_OPTIONS = {
     templatePath: "/excel/resident_booking_template.xlsx",
     templateTitle: "Resident and booking template",
     templateHint: "Rows can match existing residents or create new resident accounts. Status defaults to CONFIRMED when left blank.",
+    requiredFields: ["fullName", "email", "gender", "siteName", "locationName", "floorName", "roomName", "bedName", "started_at", "ended_at"],
+    optionalFields: ["mealType", "phone", "nationality", "company", "department", "title", "password", "notes"],
     endpoint: "/api/booking/import",
   },
 };
@@ -29,6 +33,8 @@ export default function BookingImportModal({ onClose, onImported }) {
         templatePath={selected.templatePath}
         templateTitle={selected.templateTitle}
         templateHint={selected.templateHint}
+        requiredFields={selected.requiredFields}
+        optionalFields={selected.optionalFields}
         endpoint={selected.endpoint}
         entityLabel="bookings"
         onClose={onClose}

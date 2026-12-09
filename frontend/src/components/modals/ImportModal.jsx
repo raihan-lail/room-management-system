@@ -8,6 +8,8 @@ export default function ImportModal({
   templatePath,
   templateTitle = "Excel template",
   templateHint,
+  requiredFields = [],
+  optionalFields = [],
   endpoint,
   entityLabel = "records",
   rowErrorLabel,
@@ -112,6 +114,33 @@ export default function ImportModal({
               Download Template
             </a>
           </div>
+
+          {(requiredFields.length > 0 || optionalFields.length > 0) && (
+            <div className="import-fields">
+              {requiredFields.length > 0 && (
+                <div className="import-fields__group">
+                  <span className="import-fields__label">Required</span>
+                  <p className="import-fields__list">
+                    {requiredFields.join(", ")}
+                  </p>
+                </div>
+              )}
+
+              {optionalFields.length > 0 && (
+                <div className="import-fields__group">
+                  <span className="import-fields__label">Optional</span>
+                  <p className="import-fields__list">
+                    {optionalFields.join(", ")}
+                  </p>
+                </div>
+              )}
+
+              <p className="import-fields__note">
+                Required fields need a value in every row. Keep all template
+                columns unchanged.
+              </p>
+            </div>
+          )}
 
           <label className="form-field">
             <span>Excel file (.xlsx)</span>
