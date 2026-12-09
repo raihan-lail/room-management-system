@@ -180,8 +180,9 @@ export default function TableRowActions({
               const isBusy = Boolean(action.loading);
 
               return (
-                <button
+                <FlexibleButton
                   key={action.label}
+                  permission={action.permission}
                   type="button"
                   role="menuitem"
                   aria-busy={isBusy}
@@ -212,7 +213,7 @@ export default function TableRowActions({
                     )
                   )}
                   {isBusy ? action.loadingLabel ?? action.label : action.label}
-                </button>
+                </FlexibleButton>
               );
             })}
           </div>,

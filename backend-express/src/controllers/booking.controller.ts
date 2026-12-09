@@ -3155,6 +3155,193 @@ export async function sendNearEndReminder(
   }
 }
 
+async function deleteBookingDependents(
+  tx: Prisma.TransactionClient,
+  bookingIds: string[]
+): Promise<void> {
+  if (!bookingIds.length) return;
+
+  const where = { bookingId: { in: bookingIds } };
+
+  await tx.bookingChangeRequest.deleteMany({ where });
+  await tx.feedbackToken.deleteMany({ where });
+  await tx.bookingRating.deleteMany({ where });
+  await tx.complaint.deleteMany({ where });
+  await tx.homeLeave.deleteMany({ where });
+  await tx.bookingEvent.deleteMany({ where });
+}
+
+export async function deleteBooking(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  const actor = await getActorOrRespond(req, res);
+  if (!actor) return;
+
+  try {
+    const booking = await prisma.$transaction(async (tx) => {
+      const existing = await tx.booking.findFirst({
+        where: {
+          id: req.params.id as string,
+          ...getSiteBookingFilter(actor),
+        },
+        select: {
+          id: true,
+          bookingNumber: true,
+          bedId: true,
+          resident: { select: { fullName: true } },
+        },
+      });
+
+      if (!existing) {
+        throw Object.assign(new Error("Booking not found."), {
+          statusCode: 404,
+        });
+      }
+
+      await deleteBookingDependents(tx, [existing.id]);
+      await tx.booking.delete({ where: { id: existing.id } });
+      await refreshBedStatus(tx, existing.bedId);
+
+      return existing;
+    });
+
+    await auditActor(req, actor, {
+      action: "delete",
+      resource: "booking",
+      resourceId: booking.bookingNumber,
+      description: `Booking ${booking.bookingNumber} permanently deleted.`,
+      before: booking,
+    });
+
+    await notifyActor(req, {
+      title: "Booking deleted",
+      message: `Booking ${booking.bookingNumber} for ${booking.resident.fullName} was permanently deleted.`,
+      type: "WARNING",
+    });
+
+    res.status(200).json({ message: "Booking deleted successfully." });
+  } catch (error) {
+    const statusCode =
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+        ? error.statusCode
+        : 0;
+
+    if (statusCode) {
+      sendError(res, statusCode, (error as Error).message);
+      return;
+    }
+
+    console.error("Delete booking error:", error);
+    sendError(res, 500, "Failed to delete booking.");
+  }
+}
+
+export async function bulkDeleteBookings(
+  req: AuthRequest,
+  res: Response
+): Promise<void> {
+  const actor = await getActorOrRespond(req, res);
+  if (!actor) return;
+
+  try {
+    const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const ids = [
+      ...new Set<string>(
+        rawIds.filter(
+          (id: unknown): id is string =>
+            typeof id === "string" && id.trim().length > 0,
+        ),
+      ),
+    ];
+
+    if (!ids.length) {
+      sendError(res, 400, "Select at least one booking to delete.");
+      return;
+    }
+
+    if (ids.length > MAX_PAGE_SIZE) {
+      sendError(
+        res,
+        400,
+        `A maximum of ${MAX_PAGE_SIZE} bookings can be deleted at once.`,
+      );
+      return;
+    }
+
+    const bookings = await prisma.$transaction(async (tx) => {
+      const existing = await tx.booking.findMany({
+        where: {
+          id: { in: ids },
+          ...getSiteBookingFilter(actor),
+        },
+        select: {
+          id: true,
+          bookingNumber: true,
+          bedId: true,
+          resident: { select: { fullName: true } },
+        },
+      });
+
+      if (existing.length !== ids.length) {
+        throw Object.assign(
+          new Error("One or more bookings were not found."),
+          { statusCode: 404 },
+        );
+      }
+
+      const bookingIds = existing.map((booking) => booking.id);
+
+      await deleteBookingDependents(tx, bookingIds);
+      await tx.booking.deleteMany({ where: { id: { in: bookingIds } } });
+
+      const bedIds = [...new Set(existing.map((booking) => booking.bedId))];
+      for (const bedId of bedIds) {
+        await refreshBedStatus(tx, bedId);
+      }
+
+      return existing;
+    });
+
+    await auditActor(req, actor, {
+      action: "delete",
+      resource: "booking",
+      description: `${bookings.length} bookings permanently deleted.`,
+      before: bookings,
+    });
+
+    await notifyActor(req, {
+      title: "Bookings deleted",
+      message: `${bookings.length} bookings were permanently deleted.`,
+      type: "WARNING",
+    });
+
+    res.status(200).json({
+      message: `${bookings.length} bookings deleted successfully.`,
+      deleted: bookings.length,
+    });
+  } catch (error) {
+    const statusCode =
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+        ? error.statusCode
+        : 0;
+
+    if (statusCode) {
+      sendError(res, statusCode, (error as Error).message);
+      return;
+    }
+
+    console.error("Bulk delete bookings error:", error);
+    sendError(res, 500, "Failed to delete bookings.");
+  }
+}
+
 export async function archiveBooking(
   req: AuthRequest,
   res: Response

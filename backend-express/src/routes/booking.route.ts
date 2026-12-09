@@ -2,7 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { requirePermission } from "../middleware/permission.middleware.js";
 import { requestBookingArchive, requestBookingCancellation, requestBookingExtension } from "../controllers/booking-approval.controller.js";
-import { checkInBooking, checkOutBooking, createBooking, exportBookingsToExcel, exportDailyCheckInOutToExcel, exportFrontDeskToExcel, exportHomeLeavesToExcel, getBookingById, importBookingsForExistingResidents, importBookingsFromExcel, listBookings, listHomeLeaves, returnFromHomeLeave, sendNearEndReminder, startHomeLeave } from "../controllers/booking.controller";
+import { bulkDeleteBookings, checkInBooking, checkOutBooking, createBooking, deleteBooking, exportBookingsToExcel, exportDailyCheckInOutToExcel, exportFrontDeskToExcel, exportHomeLeavesToExcel, getBookingById, importBookingsForExistingResidents, importBookingsFromExcel, listBookings, listHomeLeaves, returnFromHomeLeave, sendNearEndReminder, startHomeLeave } from "../controllers/booking.controller";
 import { upload } from "../utils/excel.js";
 
 const bookingRouter = Router();
@@ -19,6 +19,8 @@ bookingRouter.get("/home-leaves/export", requirePermission("home.leaves"), expor
 bookingRouter.get("/home-leaves", requirePermission("home.leaves"), listHomeLeaves);
 bookingRouter.get("/:id", requirePermission("bookings.read"), getBookingById );
 bookingRouter.post("/", requirePermission("bookings.create"), createBooking);
+bookingRouter.delete("/", requirePermission("bookings.delete"), bulkDeleteBookings);
+bookingRouter.delete("/:id", requirePermission("bookings.delete"), deleteBooking);
 bookingRouter.post("/:id/check-in", requirePermission("bookings.create"), checkInBooking);
 bookingRouter.post("/:id/cancel", requirePermission("bookings.create"), requestBookingCancellation);
 bookingRouter.post("/:id/home-leaves", requirePermission("home.leaves"), startHomeLeave);
