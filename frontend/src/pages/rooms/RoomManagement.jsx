@@ -120,6 +120,8 @@ export default function RoomManagement() {
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [bedStatus, setBedStatus] = useState("");
   const [bedDate, setBedDate] = useState(getTodayDate);
+  const [filterLocationId, setFilterLocationId] = useState("");
+  const [filterFloorId, setFilterFloorId] = useState("");
   const [viewMode, setViewMode] = useState("room");
   const [search, setSearch] = useState("");
   const [sortConfig, setSortConfig] = useState({
@@ -162,6 +164,14 @@ export default function RoomManagement() {
         search: search.trim(),
       });
 
+      if (filterLocationId) {
+        params.set("locationId", filterLocationId);
+      }
+
+      if (filterFloorId) {
+        params.set("floorId", filterFloorId);
+      }
+
       const response = await apiRequest(
         `/api/rooms?${params.toString()}`
       );
@@ -182,7 +192,7 @@ export default function RoomManagement() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize, search]);
+  }, [currentPage, pageSize, search, filterLocationId, filterFloorId]);
 
   const loadBeds = useCallback(async () => {
     setLoading(true);
@@ -198,6 +208,14 @@ export default function RoomManagement() {
 
       if (bedStatus) {
         params.set("status", bedStatus);
+      }
+
+      if (filterLocationId) {
+        params.set("locationId", filterLocationId);
+      }
+
+      if (filterFloorId) {
+        params.set("floorId", filterFloorId);
       }
 
       const response = await apiRequest(`/api/bed?${params.toString()}`);
@@ -218,7 +236,7 @@ export default function RoomManagement() {
     } finally {
       setLoading(false);
     }
-  }, [bedPage, pageSize, search, bedStatus, bedDate]);
+  }, [bedPage, pageSize, search, bedStatus, bedDate, filterLocationId, filterFloorId]);
 
   useEffect(() => {
     if (viewMode !== "room") return undefined;
@@ -257,6 +275,32 @@ export default function RoomManagement() {
     () => buildRoomSchema(locations, { includeBeds: false }),
     [locations]
   );
+
+  const locationFilterOptions = useMemo(
+    () =>
+      locations.map((location) => ({
+        value: location.id,
+        label: location.name,
+      })),
+    [locations]
+  );
+
+  const floorFilterOptions = useMemo(() => {
+    const scopedLocations = filterLocationId
+      ? locations.filter((location) => location.id === filterLocationId)
+      : locations;
+
+    return scopedLocations.flatMap((location) =>
+      (location.floors ?? [])
+        .filter((floor) => floor.isActive !== false)
+        .map((floor) => ({
+          value: floor.id,
+          label: filterLocationId
+            ? floor.name
+            : `${location.name} · ${floor.name}`,
+        }))
+    );
+  }, [locations, filterLocationId]);
 
   const bedExportFilterFields = useMemo(() => {
     const locationOptions = locations.map((location) => ({
@@ -416,6 +460,31 @@ export default function RoomManagement() {
 
   const handleBedDateChange = (value) => {
     setBedDate(value || getTodayDate());
+    setBedPage(1);
+  };
+
+  const handleLocationFilterChange = (value) => {
+    setFilterLocationId(value);
+
+    // Drop a floor filter that no longer belongs to the selected location.
+    if (value) {
+      const location = locations.find((item) => item.id === value);
+      const floorStillValid = (location?.floors ?? []).some(
+        (floor) => floor.id === filterFloorId
+      );
+
+      if (!floorStillValid) {
+        setFilterFloorId("");
+      }
+    }
+
+    setCurrentPage(1);
+    setBedPage(1);
+  };
+
+  const handleFloorFilterChange = (value) => {
+    setFilterFloorId(value);
+    setCurrentPage(1);
     setBedPage(1);
   };
 
@@ -599,7 +668,7 @@ export default function RoomManagement() {
           </div>
         </div>
 
-        <div className="bookings-toolbar form-actions">
+        <div className="bookings-toolbar form-actions room-toolbar">
           <div className="bookings-toolbar__filters">
             <label className="history-search">
               <i className="bi bi-search" aria-hidden="true" />
@@ -614,6 +683,42 @@ export default function RoomManagement() {
                 value={search}
                 onChange={(event) => handleSearchChange(event.target.value)}
               />
+            </label>
+
+            <label className="calendar-date-filter">
+              <span>Location</span>
+              <select
+                aria-label="Filter by location"
+                value={filterLocationId}
+                onChange={(event) =>
+                  handleLocationFilterChange(event.target.value)
+                }
+              >
+                <option value="">All locations</option>
+                {locationFilterOptions.map((location) => (
+                  <option key={location.value} value={location.value}>
+                    {location.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="calendar-date-filter">
+              <span>Floor</span>
+              <select
+                aria-label="Filter by floor"
+                value={filterFloorId}
+                onChange={(event) =>
+                  handleFloorFilterChange(event.target.value)
+                }
+              >
+                <option value="">All floors</option>
+                {floorFilterOptions.map((floor) => (
+                  <option key={floor.value} value={floor.value}>
+                    {floor.label}
+                  </option>
+                ))}
+              </select>
             </label>
 
             {viewMode === "bed" && (
@@ -676,7 +781,7 @@ export default function RoomManagement() {
               disabled={saving}
             >
               <i className="bi bi-plus-lg" aria-hidden="true" />
-              Create New Room
+              New Room
             </FlexibleButton>
 
             <FlexibleButton
