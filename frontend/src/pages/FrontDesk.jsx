@@ -210,6 +210,8 @@ export default function FrontDesk() {
   const [cancelReason, setCancelReason] = useState("");
   const [checkingInBooking, setCheckingInBooking] = useState(null);
   const [checkingOutBooking, setCheckingOutBooking] = useState(null);
+  const [selectedFrontdeskIds, setSelectedFrontdeskIds] = useState([]);
+  const [bulkFrontdeskAction, setBulkFrontdeskAction] = useState(null);
   const [viewingBookingId, setViewingBookingId] = useState(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isExportAllOpen, setIsExportAllOpen] = useState(false);
@@ -326,6 +328,7 @@ export default function FrontDesk() {
         [segment]: total,
       });
       const records = Array.isArray(response?.data) ? response.data : [];
+      setSelectedFrontdeskIds([]);
       if (segment === "home_leave") {
         setHomeLeaveList(records.map(toHomeLeaveRow));
       } else {
@@ -437,6 +440,72 @@ export default function FrontDesk() {
     } catch (err) {
       setActionError(err.message || "Booking action failed.");
       return false;
+    } finally {
+      setIsSavingAction(false);
+    }
+  };
+
+  const selectedFrontdeskSet = useMemo(
+    () => new Set(selectedFrontdeskIds),
+    [selectedFrontdeskIds],
+  );
+  const allVisibleFrontdeskSelected =
+    bookingList.length > 0 &&
+    bookingList.every((booking) => selectedFrontdeskSet.has(booking.id));
+  const someVisibleFrontdeskSelected =
+    !allVisibleFrontdeskSelected &&
+    bookingList.some((booking) => selectedFrontdeskSet.has(booking.id));
+
+  const toggleFrontdeskSelection = (id) => {
+    setSelectedFrontdeskIds((previous) =>
+      previous.includes(id)
+        ? previous.filter((selectedId) => selectedId !== id)
+        : [...previous, id],
+    );
+  };
+
+  const toggleAllVisibleFrontdesk = () => {
+    if (allVisibleFrontdeskSelected) {
+      setSelectedFrontdeskIds((previous) =>
+        previous.filter((id) => !bookingList.some((booking) => booking.id === id)),
+      );
+      return;
+    }
+    setSelectedFrontdeskIds((previous) => [
+      ...new Set([...previous, ...bookingList.map((booking) => booking.id)]),
+    ]);
+  };
+
+  const runBulkFrontdeskAction = async () => {
+    if (!bulkFrontdeskAction || !selectedFrontdeskIds.length) return;
+    const action = bulkFrontdeskAction;
+    const selectedBookings = bookingList.filter((booking) =>
+      selectedFrontdeskSet.has(booking.id),
+    );
+    setIsSavingAction(true);
+    setActionError("");
+    setActionSuccess("");
+    setBulkFrontdeskAction(null);
+    try {
+      const results = await Promise.allSettled(
+        selectedBookings.map((booking) =>
+          apiRequest(`/api/booking/${booking.id}/${action}`, {
+            method: "POST",
+            ...(action === "cancel"
+              ? { body: JSON.stringify({ reason: "Bulk cancellation requested" }) }
+              : {}),
+          }),
+        ),
+      );
+      const succeededCount = results.filter((result) => result.status === "fulfilled").length;
+      const failedCount = results.length - succeededCount;
+      setActionSuccess(
+        `${action === "send-reminder" ? `${succeededCount} reminder email${succeededCount === 1 ? "" : "s"} sent` : `${succeededCount} booking${succeededCount === 1 ? "" : "s"} ${action === "check-in" ? "checked in" : action === "check-out" ? "checked out" : "cancellation request sent"}`}${failedCount ? `; ${failedCount} failed` : "."}`,
+      );
+      if (failedCount) setActionError(`${failedCount} selected booking action${failedCount === 1 ? "" : "s"} failed. Review the refreshed list and retry if needed.`);
+      await loadBookings();
+    } catch (err) {
+      setActionError(err.message || "Bulk booking action failed.");
     } finally {
       setIsSavingAction(false);
     }
@@ -705,6 +774,12 @@ export default function FrontDesk() {
   const startRow =
     bookingPagination.total === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const endRow = Math.min(safePage * pageSize, bookingPagination.total);
+  const tableColumnCount =
+    (isHomeLeave ? 8 : 13) +
+    (["arrival", "in-house", "departure", "near-end"].includes(segment) &&
+    hasPermission("bookings.create")
+      ? 1
+      : 0);
 
   const handleSearchChange = (value) => {
     setSearch(value);
@@ -938,6 +1013,50 @@ export default function FrontDesk() {
             />
           </label>
           <div className="bookings-toolbar__actions">
+            {segment === "arrival" && hasPermission("bookings.create") && (
+              <>
+                {selectedFrontdeskIds.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={isSavingAction}
+                      onClick={() => setBulkFrontdeskAction("check-in")}
+                    >
+                      Check In Selected ({selectedFrontdeskIds.length})
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      disabled={isSavingAction}
+                      onClick={() => setBulkFrontdeskAction("cancel")}
+                    >
+                      Cancel Selected ({selectedFrontdeskIds.length})
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            {["in-house", "departure"].includes(segment) && hasPermission("bookings.create") && selectedFrontdeskIds.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={isSavingAction}
+                onClick={() => setBulkFrontdeskAction("check-out")}
+              >
+                Check Out Selected ({selectedFrontdeskIds.length})
+              </button>
+            )}
+            {segment === "near-end" && hasPermission("bookings.create") && selectedFrontdeskIds.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={isSavingAction}
+                onClick={() => setBulkFrontdeskAction("send-reminder")}
+              >
+                Send Reminder Selected ({selectedFrontdeskIds.length})
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-neutral"
@@ -996,6 +1115,21 @@ export default function FrontDesk() {
             <table className="office-table">
               <thead>
                 <tr>
+                  {["arrival", "in-house", "departure", "near-end"].includes(segment) && hasPermission("bookings.create") && (
+                    <th className="table-col-check">
+                      <input
+                        type="checkbox"
+                        className="table-checkbox"
+                        aria-label={`Select all ${segment === "arrival" ? "arrivals" : segment === "departure" ? "departures" : segment === "near-end" ? "near-end bookings" : "in-house bookings"} on this page`}
+                        checked={allVisibleFrontdeskSelected}
+                        disabled={isLoading || bookingList.length === 0}
+                        onChange={toggleAllVisibleFrontdesk}
+                        ref={(element) => {
+                          if (element) element.indeterminate = someVisibleFrontdeskSelected;
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="table-col-no">No</th>
 
                   {isHomeLeave ? (
@@ -1225,19 +1359,19 @@ export default function FrontDesk() {
               <tbody>
                 {error ? (
                   <tr>
-                    <td colSpan={isHomeLeave ? "8" : "13"} className="muted">
+                    <td colSpan={tableColumnCount} className="muted">
                       {error}
                     </td>
                   </tr>
                 ) : isLoading ? (
                   <tr>
-                    <td colSpan={isHomeLeave ? "8" : "13"} className="muted">
+                    <td colSpan={tableColumnCount} className="muted">
                       Loading {activeSegment.label.toLowerCase()}...
                     </td>
                   </tr>
                 ) : pagedBookings.length === 0 ? (
                   <tr>
-                    <td colSpan={isHomeLeave ? "8" : "13"} className="muted">
+                    <td colSpan={tableColumnCount} className="muted">
                       No {activeSegment.label.toLowerCase()} found.
                     </td>
                   </tr>
@@ -1258,6 +1392,17 @@ export default function FrontDesk() {
                           : ""
                       }
                     >
+                      {["arrival", "in-house", "departure", "near-end"].includes(segment) && hasPermission("bookings.create") && (
+                        <td className="table-col-check">
+                          <input
+                            type="checkbox"
+                            className="table-checkbox"
+                            aria-label={`Select booking ${booking.bookingNumber || booking.guest?.name || ""}`}
+                            checked={selectedFrontdeskSet.has(booking.id)}
+                            onChange={() => toggleFrontdeskSelection(booking.id)}
+                          />
+                        </td>
+                      )}
                       <td className="table-col-no">
                         {(safePage - 1) * pageSize + index + 1}
                       </td>
@@ -1515,6 +1660,23 @@ export default function FrontDesk() {
             );
             if (succeeded) setCheckingInBooking(null);
           }}
+        />
+      )}
+
+      {bulkFrontdeskAction && (
+        <ConfirmModal
+          title={bulkFrontdeskAction === "check-in" ? "Check in selected bookings" : bulkFrontdeskAction === "check-out" ? "Check out selected bookings" : bulkFrontdeskAction === "send-reminder" ? "Send reminders to selected bookings" : "Cancel selected bookings"}
+          message={bulkFrontdeskAction === "check-in"
+            ? `Check in ${selectedFrontdeskIds.length} selected bookings without opening individual validation?`
+            : bulkFrontdeskAction === "check-out"
+              ? `Check out ${selectedFrontdeskIds.length} selected bookings? This cannot be undone.`
+              : bulkFrontdeskAction === "send-reminder"
+                ? `Send reminder emails to ${selectedFrontdeskIds.length} selected residents?`
+                : `Send cancellation requests for ${selectedFrontdeskIds.length} selected bookings?`}
+          confirmLabel={bulkFrontdeskAction === "check-in" ? "Check In" : bulkFrontdeskAction === "check-out" ? "Check Out" : bulkFrontdeskAction === "send-reminder" ? "Send Reminders" : "Cancel Bookings"}
+          danger={bulkFrontdeskAction === "cancel"}
+          onClose={() => setBulkFrontdeskAction(null)}
+          onConfirm={runBulkFrontdeskAction}
         />
       )}
 
