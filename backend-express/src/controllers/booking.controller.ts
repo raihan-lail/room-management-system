@@ -1455,7 +1455,8 @@ export async function createBooking(
         });
       }
 
-      const initialStatus = getInitialBookingStatus(startedAt, endedAt);
+      // Manual bookings always require an explicit frontdesk check-in.
+      const initialStatus = BookingStatus.CONFIRMED;
       const booking = await tx.booking.create({
         data: {
           residentId,
@@ -1463,10 +1464,6 @@ export async function createBooking(
           startedAt,
           endedAt,
           status: initialStatus,
-          ...(initialStatus !== BookingStatus.CONFIRMED ? { checkedInAt: startedAt } : {}),
-          ...(initialStatus === BookingStatus.CHECKED_OUT
-            ? { checkedOutAt: endedAt }
-            : {}),
           notes:
             typeof notes === "string" && notes.trim()
               ? notes.trim()
