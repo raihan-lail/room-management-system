@@ -192,9 +192,9 @@ The hierarchy is persisted as `Site → Location → Floor → Room → Bed`. A 
 
 ```mermaid
 stateDiagram-v2
-  [*] --> CONFIRMED: Booking created for a future stay
-  [*] --> IN_HOUSE: Booking created during the stay
-  [*] --> CHECKED_OUT: Booking created after the stay
+  [*] --> CONFIRMED: Manual booking created or future stay imported
+  [*] --> IN_HOUSE: Current stay imported from Excel
+  [*] --> CHECKED_OUT: Past stay imported from Excel
   CONFIRMED --> IN_HOUSE: Resident checks in
   IN_HOUSE --> HOME_LEAVE: Home leave starts
   HOME_LEAVE --> IN_HOUSE: Resident returns
@@ -208,7 +208,7 @@ stateDiagram-v2
 
 Each booking links a resident to a bed and stores the planned start/end dates, current status, and applicable lifecycle timestamps. Home leave is tracked in a separate `HomeLeave` record, while `BookingEvent` records actions and their actor. The bed's availability/status must remain consistent with the booking lifecycle; exact transitions are enforced by booking endpoints.
 
-Booking creation and Excel imports infer the initial status from the current UTC calendar date: future stays are `CONFIRMED`, stays whose date range includes today are `IN_HOUSE`, and past stays are `CHECKED_OUT`. Current and completed stays receive `checkedInAt` set to the planned start date; completed stays also receive `checkedOutAt` set to the planned end date. Bed status is refreshed after creation, so current stays occupy their beds and expired stays do not.
+Manually created bookings always start as `CONFIRMED`, including bookings whose start date is today; frontdesk check-in moves them to `IN_HOUSE`. Excel imports alone infer status from the current UTC calendar date: future stays are `CONFIRMED`, stays whose date range includes today are `IN_HOUSE`, and past stays are `CHECKED_OUT`, except imported `CANCELLED` and `ARCHIVED` statuses, which are preserved. Imported current and completed stays receive `checkedInAt` set to the planned start date; completed stays also receive `checkedOutAt` set to the planned end date. Bed status is refreshed after creation.
 
 A home leave can start immediately or on a future date. Future-dated home leaves keep the booking `IN_HOUSE` until the scheduled start date, when a background processor moves the booking to `HOME_LEAVE` and refreshes the bed status. The bed continues to be reported as `HOME_LEAVE` in date-filtered bed views even after the booking's planned end date, until the resident returns.
 
