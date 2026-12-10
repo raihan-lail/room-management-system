@@ -66,6 +66,7 @@ export async function listRooms(req: AuthRequest, res: Response) {
     );
 
     const floorId = singleParam(req.query.floorId);
+    const locationId = singleParam(req.query.locationId);
     const name = singleParam(req.query.name);
     const description = singleParam(req.query.description);
     const row = singleParam(req.query.row);
@@ -98,9 +99,12 @@ export async function listRooms(req: AuthRequest, res: Response) {
       sortOrderParam === "desc" ? "desc" : "asc";
     const orderBy = sortBy ? getRoomOrderBy(sortBy, sortOrder) : null;
 
+    const siteScope = roomSiteFilter(actor);
+
     const where: Prisma.RoomWhereInput = {
-      ...roomSiteFilter(actor),
+      ...(Object.keys(siteScope).length > 0 ? { AND: [siteScope] } : {}),
       ...(floorId ? { floorId } : {}),
+      ...(locationId ? { floor: { locationId } } : {}),
       ...(name
         ? { name: { contains: name, mode: "insensitive" as const } }
         : {}),

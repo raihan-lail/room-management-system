@@ -1867,6 +1867,69 @@ textarea,
   gap: 8px;
 }
 
+/*
+ * Room management toolbar keeps filters, the view toggle
+ * and the action buttons compact enough to share one row.
+ */
+
+.room-toolbar {
+  gap: 8px;
+}
+
+.room-toolbar .bookings-toolbar__filters {
+  gap: 6px;
+}
+
+.room-toolbar .bookings-toolbar__filters .history-search {
+  flex: 1 1 70px;
+
+  min-width: 70px;
+  max-width: 220px;
+
+  height: 36px;
+
+  padding: 0 10px;
+}
+
+.room-toolbar .calendar-date-filter {
+  flex: 0 1 auto;
+
+  min-width: 84px;
+  max-width: 112px;
+}
+
+.room-toolbar .calendar-date-filter span {
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.room-toolbar .calendar-date-filter input,
+.room-toolbar .calendar-date-filter select {
+  width: 100%;
+}
+
+.room-toolbar .bookings-toolbar__actions {
+  gap: 6px;
+}
+
+.room-toolbar .frontdesk-segments {
+  height: 36px;
+
+  padding: 2px;
+}
+
+.room-toolbar .frontdesk-segment {
+  height: 30px;
+
+  padding: 0 10px;
+}
+
+.room-toolbar .btn {
+  height: 36px;
+
+  padding: 0 9px;
+}
+
 /* Frontdesk segments */
 
 .frontdesk-filters {
