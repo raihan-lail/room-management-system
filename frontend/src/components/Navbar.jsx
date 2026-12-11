@@ -11,19 +11,11 @@ import {
 import useAuth from "../contexts/useAuth";
 import apiRequest from "../api/client";
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-});
-
-const timeFormatter = new Intl.DateTimeFormat("en-US", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: true,
-});
+const TIMEZONE_LABELS = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
 
 const notificationTimeFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -47,7 +39,8 @@ function sitesAreEqual(previous, next) {
     previous.length === next.length &&
     previous.every(
       (site, index) =>
-        site.id === next[index].id && site.name === next[index].name
+        site.id === next[index].id && site.name === next[index].name &&
+        site.timezone === next[index].timezone
     )
   );
 }
@@ -80,8 +73,6 @@ export default function Navbar({ onToggleSidebar }) {
   const isResident = user?.accountType === "resident";
 
   useEffect(() => {
-    if (!isSuperadmin) return;
-
     let isActive = true;
 
     loadSites()
@@ -106,6 +97,16 @@ export default function Navbar({ onToggleSidebar }) {
       ? employee.roles.join(", ")
       : "";
   const selectedSite = sites.find((site) => site.id === activeSiteId);
+  const userSite = sites.find((site) => site.id === (employee?.siteId || resident?.siteId));
+  const timezone = (isSuperadmin ? selectedSite?.timezone : userSite?.timezone) ||
+    employee?.site?.timezone || resident?.site?.timezone || "Asia/Jakarta";
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat("en-US", {
+    weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: timezone,
+  }), [timezone]);
+  const timeFormatter = useMemo(() => new Intl.DateTimeFormat("en-US", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZone: timezone,
+  }), [timezone]);
+  const timezoneLabel = TIMEZONE_LABELS[timezone] || "WIB";
   const siteName = isSuperadmin
     ? selectedSite?.name || "GLOBAL"
     : employee?.siteName ||
@@ -399,7 +400,7 @@ export default function Navbar({ onToggleSidebar }) {
           </span>
 
           <span className="navbar-date-time__clock">
-            {timeFormatter.format(currentTime)}
+            {timeFormatter.format(currentTime)} {timezoneLabel}
           </span>
         </div>
 

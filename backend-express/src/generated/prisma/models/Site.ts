@@ -29,6 +29,7 @@ export type SiteMinAggregateOutputType = {
   name: string | null
   code: string | null
   description: string | null
+  timezone: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -38,6 +39,7 @@ export type SiteMaxAggregateOutputType = {
   name: string | null
   code: string | null
   description: string | null
+  timezone: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -47,6 +49,7 @@ export type SiteCountAggregateOutputType = {
   name: number
   code: number
   description: number
+  timezone: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -58,6 +61,7 @@ export type SiteMinAggregateInputType = {
   name?: true
   code?: true
   description?: true
+  timezone?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -67,6 +71,7 @@ export type SiteMaxAggregateInputType = {
   name?: true
   code?: true
   description?: true
+  timezone?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -76,6 +81,7 @@ export type SiteCountAggregateInputType = {
   name?: true
   code?: true
   description?: true
+  timezone?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -158,6 +164,7 @@ export type SiteGroupByOutputType = {
   name: string
   code: string
   description: string | null
+  timezone: string
   createdAt: Date
   updatedAt: Date
   _count: SiteCountAggregateOutputType | null
@@ -188,6 +195,7 @@ export type SiteWhereInput = {
   name?: Prisma.StringFilter<"Site"> | string
   code?: Prisma.StringFilter<"Site"> | string
   description?: Prisma.StringNullableFilter<"Site"> | string | null
+  timezone?: Prisma.StringFilter<"Site"> | string
   createdAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   employees?: Prisma.EmployeeListRelationFilter
@@ -202,6 +210,7 @@ export type SiteOrderByWithRelationInput = {
   name?: Prisma.SortOrder
   code?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
+  timezone?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   employees?: Prisma.EmployeeOrderByRelationAggregateInput
@@ -219,6 +228,7 @@ export type SiteWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.SiteWhereInput[]
   NOT?: Prisma.SiteWhereInput | Prisma.SiteWhereInput[]
   description?: Prisma.StringNullableFilter<"Site"> | string | null
+  timezone?: Prisma.StringFilter<"Site"> | string
   createdAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Site"> | Date | string
   employees?: Prisma.EmployeeListRelationFilter
@@ -233,6 +243,7 @@ export type SiteOrderByWithAggregationInput = {
   name?: Prisma.SortOrder
   code?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
+  timezone?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.SiteCountOrderByAggregateInput
@@ -248,6 +259,7 @@ export type SiteScalarWhereWithAggregatesInput = {
   name?: Prisma.StringWithAggregatesFilter<"Site"> | string
   code?: Prisma.StringWithAggregatesFilter<"Site"> | string
   description?: Prisma.StringNullableWithAggregatesFilter<"Site"> | string | null
+  timezone?: Prisma.StringWithAggregatesFilter<"Site"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Site"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Site"> | Date | string
 }
@@ -257,6 +269,7 @@ export type SiteCreateInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeCreateNestedManyWithoutSiteInput
@@ -271,6 +284,7 @@ export type SiteUncheckedCreateInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutSiteInput
@@ -285,6 +299,7 @@ export type SiteUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUpdateManyWithoutSiteNestedInput
@@ -299,6 +314,7 @@ export type SiteUncheckedUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUncheckedUpdateManyWithoutSiteNestedInput
@@ -313,6 +329,7 @@ export type SiteCreateManyInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -322,6 +339,7 @@ export type SiteUpdateManyMutationInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -331,6 +349,7 @@ export type SiteUncheckedUpdateManyInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -340,6 +359,7 @@ export type SiteCountOrderByAggregateInput = {
   name?: Prisma.SortOrder
   code?: Prisma.SortOrder
   description?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -349,6 +369,7 @@ export type SiteMaxOrderByAggregateInput = {
   name?: Prisma.SortOrder
   code?: Prisma.SortOrder
   description?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -358,6 +379,7 @@ export type SiteMinOrderByAggregateInput = {
   name?: Prisma.SortOrder
   code?: Prisma.SortOrder
   description?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -459,6 +481,7 @@ export type SiteCreateWithoutEmployeesInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   roles?: Prisma.RoleCreateNestedManyWithoutSiteInput
@@ -472,6 +495,7 @@ export type SiteUncheckedCreateWithoutEmployeesInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutSiteInput
@@ -501,6 +525,7 @@ export type SiteUpdateWithoutEmployeesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   roles?: Prisma.RoleUpdateManyWithoutSiteNestedInput
@@ -514,6 +539,7 @@ export type SiteUncheckedUpdateWithoutEmployeesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   roles?: Prisma.RoleUncheckedUpdateManyWithoutSiteNestedInput
@@ -527,6 +553,7 @@ export type SiteCreateWithoutRolesInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeCreateNestedManyWithoutSiteInput
@@ -540,6 +567,7 @@ export type SiteUncheckedCreateWithoutRolesInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutSiteInput
@@ -569,6 +597,7 @@ export type SiteUpdateWithoutRolesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUpdateManyWithoutSiteNestedInput
@@ -582,6 +611,7 @@ export type SiteUncheckedUpdateWithoutRolesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUncheckedUpdateManyWithoutSiteNestedInput
@@ -595,6 +625,7 @@ export type SiteCreateWithoutLocationsInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeCreateNestedManyWithoutSiteInput
@@ -608,6 +639,7 @@ export type SiteUncheckedCreateWithoutLocationsInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutSiteInput
@@ -637,6 +669,7 @@ export type SiteUpdateWithoutLocationsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUpdateManyWithoutSiteNestedInput
@@ -650,6 +683,7 @@ export type SiteUncheckedUpdateWithoutLocationsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUncheckedUpdateManyWithoutSiteNestedInput
@@ -663,6 +697,7 @@ export type SiteCreateWithoutResidentsInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeCreateNestedManyWithoutSiteInput
@@ -676,6 +711,7 @@ export type SiteUncheckedCreateWithoutResidentsInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutSiteInput
@@ -705,6 +741,7 @@ export type SiteUpdateWithoutResidentsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUpdateManyWithoutSiteNestedInput
@@ -718,6 +755,7 @@ export type SiteUncheckedUpdateWithoutResidentsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUncheckedUpdateManyWithoutSiteNestedInput
@@ -731,6 +769,7 @@ export type SiteCreateWithoutEmailLogsInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeCreateNestedManyWithoutSiteInput
@@ -744,6 +783,7 @@ export type SiteUncheckedCreateWithoutEmailLogsInput = {
   name: string
   code: string
   description?: string | null
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutSiteInput
@@ -773,6 +813,7 @@ export type SiteUpdateWithoutEmailLogsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUpdateManyWithoutSiteNestedInput
@@ -786,6 +827,7 @@ export type SiteUncheckedUpdateWithoutEmailLogsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   code?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUncheckedUpdateManyWithoutSiteNestedInput
@@ -866,6 +908,7 @@ export type SiteSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   name?: boolean
   code?: boolean
   description?: boolean
+  timezone?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   employees?: boolean | Prisma.Site$employeesArgs<ExtArgs>
@@ -881,6 +924,7 @@ export type SiteSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   name?: boolean
   code?: boolean
   description?: boolean
+  timezone?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["site"]>
@@ -890,6 +934,7 @@ export type SiteSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   name?: boolean
   code?: boolean
   description?: boolean
+  timezone?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["site"]>
@@ -899,11 +944,12 @@ export type SiteSelectScalar = {
   name?: boolean
   code?: boolean
   description?: boolean
+  timezone?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type SiteOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "code" | "description" | "createdAt" | "updatedAt", ExtArgs["result"]["site"]>
+export type SiteOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "code" | "description" | "timezone" | "createdAt" | "updatedAt", ExtArgs["result"]["site"]>
 export type SiteInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employees?: boolean | Prisma.Site$employeesArgs<ExtArgs>
   roles?: boolean | Prisma.Site$rolesArgs<ExtArgs>
@@ -929,6 +975,7 @@ export type $SitePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     name: string
     code: string
     description: string | null
+    timezone: string
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["site"]>
@@ -1363,6 +1410,7 @@ export interface SiteFieldRefs {
   readonly name: Prisma.FieldRef<"Site", 'String'>
   readonly code: Prisma.FieldRef<"Site", 'String'>
   readonly description: Prisma.FieldRef<"Site", 'String'>
+  readonly timezone: Prisma.FieldRef<"Site", 'String'>
   readonly createdAt: Prisma.FieldRef<"Site", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Site", 'DateTime'>
 }

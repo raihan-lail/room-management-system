@@ -79,14 +79,14 @@ export async function createSite(
     const actor = await getActorOrRespond(req, res);
     if (!actor) return;
 
-    if (!isGlobalSuperadmin(actor)) {
+    if (!isSuperadmin(actor)) {
       res.status(403).json({
         message: "Only the global Superadmin can create sites",
       });
       return;
     }
 
-    const { name, code, description } = req.body as SiteInput;
+    const { name, code, description, timezone } = req.body as SiteInput;
 
     if (
       typeof name !== "string" ||
@@ -111,11 +111,17 @@ export async function createSite(
       return;
     }
 
+    if (timezone !== undefined && !["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"].includes(timezone)) {
+      res.status(400).json({ message: "Timezone must be Asia/Jakarta, Asia/Makassar, or Asia/Jayapura" });
+      return;
+    }
+
     const site = await prisma.site.create({
       data: {
         name: name.trim(),
         code: code.trim(),
         description: description?.trim() || null,
+        timezone: timezone || "Asia/Jakarta",
       },
     });
 
@@ -154,7 +160,7 @@ export async function updateSite(
     const actor = await getActorOrRespond(req, res);
     if (!actor) return;
 
-    const superadmin = isGlobalSuperadmin(actor);
+    const superadmin = isSuperadmin(actor);
 
     if (!superadmin && actor.siteId !== req.params.id) {
       res.status(403).json({
@@ -163,12 +169,13 @@ export async function updateSite(
       return;
     }
 
-    const { name, code, description } = req.body as SiteInput;
+    const { name, code, description, timezone } = req.body as SiteInput;
 
     const data: {
       name?: string;
       code?: string;
       description?: string | null;
+      timezone?: string;
     } = {};
 
     if (name !== undefined) {
@@ -198,6 +205,14 @@ export async function updateSite(
         return;
       }
       data.description = description?.trim() || null;
+    }
+
+    if (timezone !== undefined) {
+      if (!["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"].includes(timezone)) {
+        res.status(400).json({ message: "Timezone must be Asia/Jakarta, Asia/Makassar, or Asia/Jayapura" });
+        return;
+      }
+      data.timezone = timezone;
     }
 
     if (Object.keys(data).length === 0) {
@@ -257,7 +272,7 @@ export async function deleteSite(
     const actor = await getActorOrRespond(req, res);
     if (!actor) return;
 
-    if (!isGlobalSuperadmin(actor)) {
+    if (!isSuperadmin(actor)) {
       res.status(403).json({
         message: "Only the global Superadmin can delete sites",
       });
