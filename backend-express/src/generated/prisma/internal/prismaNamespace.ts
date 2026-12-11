@@ -2497,6 +2497,7 @@ export const SiteScalarFieldEnum = {
   name: 'name',
   code: 'code',
   description: 'description',
+  timezone: 'timezone',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

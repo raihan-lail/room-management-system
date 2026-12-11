@@ -36,7 +36,7 @@ const GENDERS = ["Male", "Female"];
 
 const ROLE_NAMES = ["Receptionist", "Reporting & Analytics", "Frontdesk Officer"];
 
-const TIMEZONES = ["WITA", "WIB"];
+const TIMEZONES = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"];
 
 const CAMP_LOCATIONS = ["EAST-CAMP", "WEST-CAMP", "NORTH-CAMP", "SOUTH-CAMP"];
 

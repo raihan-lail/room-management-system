@@ -24,16 +24,22 @@ function formatDate(value) {
   return date.toISOString().slice(0, 10);
 }
 
-function formatTimestamp(value) {
+function formatTimestamp(value, timezone) {
   if (!value) return "-";
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) return String(value);
 
-  const pad = (part) => String(part).padStart(2, "0");
-
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const timezoneLabel = {
+    "Asia/Jakarta": "WIB",
+    "Asia/Makassar": "WITA",
+    "Asia/Jayapura": "WIT",
+  }[timezone] || "WIB";
+  return `${new Intl.DateTimeFormat("en-GB", {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    hour12: false, timeZone: timezone || "Asia/Jakarta",
+  }).format(date)} ${timezoneLabel}`;
 }
 
 function formatStatus(status) {
@@ -119,8 +125,8 @@ export default function BookingDetailsModal({
         { label: "Start Date", value: formatDate(booking.startedAt) },
         { label: "End Date", value: formatDate(booking.endedAt) },
         { label: "Created At", value: formatDate(booking.createdAt) },
-        { label: "Checked In At", value: formatTimestamp(booking.checkedInAt) },
-        { label: "Checked Out At", value: formatTimestamp(booking.checkedOutAt) },
+        { label: "Checked In At", value: formatTimestamp(booking.checkedInAt, booking.bed?.room?.floor?.location?.site?.timezone) },
+        { label: "Checked Out At", value: formatTimestamp(booking.checkedOutAt, booking.bed?.room?.floor?.location?.site?.timezone) },
         { label: "Cancelled At", value: formatDate(booking.cancelledAt) },
         {
           label: "Cancellation Reason",
