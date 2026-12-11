@@ -8,6 +8,16 @@ import FlexibleButton from "../../components/FlexibleButtons";
 import PageSizeSelect from "../../components/PageSizeSelect";
 
 const PAGE_SIZE = 10;
+const TIMEZONE_OPTIONS = [
+  { value: "Asia/Jakarta", label: "Asia/Jakarta (WIB, UTC+7)" },
+  { value: "Asia/Makassar", label: "Asia/Makassar (WITA, UTC+8)" },
+  { value: "Asia/Jayapura", label: "Asia/Jayapura (WIT, UTC+9)" },
+];
+const TIMEZONE_LABELS = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
 
 const siteSchema = {
   entity: "Site",
@@ -26,6 +36,14 @@ const siteSchema = {
       label: "Site Code",
       type: "text",
       placeholder: "Site code",
+      required: true,
+    },
+    {
+      name: "timezone",
+      label: "Time Zone",
+      type: "select",
+      options: TIMEZONE_OPTIONS,
+      defaultValue: "Asia/Jakarta",
       required: true,
     },
     {
@@ -84,6 +102,7 @@ export default function SiteManagement() {
           name: values.name,
           code: values.code,
           description: values.description || null,
+          timezone: values.timezone,
         }),
       });
 
@@ -104,6 +123,7 @@ export default function SiteManagement() {
           name: values.name,
           code: values.code,
           description: values.description || null,
+          timezone: values.timezone,
         }),
       });
 
@@ -251,6 +271,7 @@ export default function SiteManagement() {
                     </button>
                   </th>
                   <th>Description</th>
+                  <th>Timezone</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -282,11 +303,13 @@ export default function SiteManagement() {
                       <td>{site.code || "-"}</td>
 
                       <td>{site.description || "-"}</td>
+                      <td>{TIMEZONE_LABELS[site.timezone] || site.timezone || "-"}</td>
 
                       <td>
                         <TableRowActions
                           label="site"
                           rowLabel={site.name}
+                          permission="site.manage"
                           onEdit={() => setEditingRow(site)}
                           onDelete={() => setDeletingRow(site)}
                         />
