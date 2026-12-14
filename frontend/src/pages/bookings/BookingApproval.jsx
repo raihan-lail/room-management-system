@@ -3,6 +3,8 @@ import MainLayout from "../../components/MainLayout";
 import PageSizeSelect from "../../components/PageSizeSelect";
 import TableRowActions from "../../components/TableRowActions";
 import apiRequest from "../../api/client";
+import ConfirmModal from "../../components/modals/ConfirmModal";
+import useAuth from "../../contexts/useAuth";
 
 const PAGE_SIZE = 10;
 
@@ -57,11 +59,18 @@ function formatDate(value) {
 }
 
 export default function BookingApproval() {
+  const { hasPermission } = useAuth();
   const [activeTab, setActiveTab] = useState("upcoming");
   const [requests, setRequests] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [isBulkReviewing, setIsBulkReviewing] = useState(false);
+  const [selectedRequestIds, setSelectedRequestIds] = useState([]);
+  const [isBulkApproveOpen, setIsBulkApproveOpen] = useState(false);
+  const [isBulkRejectOpen, setIsBulkRejectOpen] = useState(false);
+  const [bulkRejectionReason, setBulkRejectionReason] = useState("");
+  const [success, setSuccess] = useState("");
 
   const [search, setSearch] = useState("");
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
@@ -84,6 +93,7 @@ export default function BookingApproval() {
         : "/api/booking-approval?status=PENDING");
 
       setRequests(Array.isArray(response?.data) ? response.data : []);
+      setSelectedRequestIds([]);
     } catch (err) {
       setError(err.message || "Failed to load booking change requests.");
     } finally {
@@ -95,6 +105,7 @@ export default function BookingApproval() {
     setActiveTab(tab);
     setCurrentPage(1);
     setSearch("");
+    setSuccess("");
     setSortConfig({ key: null, direction: "asc" });
   };
 
@@ -158,6 +169,41 @@ export default function BookingApproval() {
     if (succeeded) {
       setRejectionReason("");
       setRejectingRequest(null);
+    }
+  };
+
+  const reviewSelected = async (decision, reason = "") => {
+    const selectedRequests = requests.filter((request) =>
+      selectedRequestIds.includes(request.id),
+    );
+    if (!selectedRequests.length) return;
+
+    setSelectedRequestIds([]);
+    setIsBulkReviewing(true);
+    setError("");
+    setSuccess("");
+    setIsBulkApproveOpen(false);
+    setIsBulkRejectOpen(false);
+    try {
+      const results = await Promise.allSettled(
+        selectedRequests.map((request) =>
+          apiRequest(`/api/booking-approval/${request.id}/review`, {
+            method: "PATCH",
+            body: JSON.stringify({ decision, rejectionReason: reason }),
+          }),
+        ),
+      );
+      const succeededCount = results.filter((result) => result.status === "fulfilled").length;
+      const failedCount = results.length - succeededCount;
+      setSuccess(`${succeededCount} request${succeededCount === 1 ? "" : "s"} ${decision === "APPROVED" ? "approved" : "rejected"}${failedCount ? `; ${failedCount} failed` : "."}`);
+      if (failedCount) setError(`${failedCount} selected request${failedCount === 1 ? "" : "s"} could not be reviewed. Refresh the list and retry if needed.`);
+      await loadRequests();
+      window.dispatchEvent(new Event("booking-approvals:updated"));
+    } catch (err) {
+      setError(err.message || "Failed to review selected requests.");
+    } finally {
+      setIsBulkReviewing(false);
+      setBulkRejectionReason("");
     }
   };
 
@@ -243,6 +289,44 @@ export default function BookingApproval() {
     filteredRequests.length
   );
 
+  const selectedRequestIdSet = useMemo(
+    () => new Set(selectedRequestIds),
+    [selectedRequestIds],
+  );
+  const allVisibleSelected =
+    pagedRequests.length > 0 &&
+    pagedRequests.every((request) => selectedRequestIdSet.has(request.id));
+  const someVisibleSelected =
+    !allVisibleSelected &&
+    pagedRequests.some((request) => selectedRequestIdSet.has(request.id));
+
+  const toggleRequestSelection = (id) => {
+    setSelectedRequestIds((previous) =>
+      previous.includes(id)
+        ? previous.filter((selectedId) => selectedId !== id)
+        : [...previous, id],
+    );
+  };
+
+  const toggleAllVisibleRequests = () => {
+    if (allVisibleSelected) {
+      setSelectedRequestIds((previous) =>
+        previous.filter((id) => !pagedRequests.some((request) => request.id === id)),
+      );
+      return;
+    }
+    setSelectedRequestIds((previous) => [
+      ...new Set([...previous, ...pagedRequests.map((request) => request.id)]),
+    ]);
+  };
+
+  const handleBulkRejectSubmit = async (event) => {
+    event.preventDefault();
+    const reason = bulkRejectionReason.trim();
+    if (!reason) return;
+    await reviewSelected("REJECTED", reason);
+  };
+
   return (
     <MainLayout>
       <div className="dashboard">
@@ -274,6 +358,29 @@ export default function BookingApproval() {
               }
             />
           </label>
+          {activeTab === "upcoming" && hasPermission("bookings.approve") && selectedRequestIds.length > 0 && (
+            <div className="bookings-toolbar__actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={isBulkReviewing || Boolean(busyId)}
+                onClick={() => setIsBulkApproveOpen(true)}
+              >
+                Approve Selected ({selectedRequestIds.length})
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={isBulkReviewing || Boolean(busyId)}
+                onClick={() => {
+                  setBulkRejectionReason("");
+                  setIsBulkRejectOpen(true);
+                }}
+              >
+                Reject Selected ({selectedRequestIds.length})
+              </button>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -281,6 +388,7 @@ export default function BookingApproval() {
             {error}
           </div>
         )}
+        {success && <div className="alert alert-success" role="status">{success}</div>}
 
         {/* TABLE CARD */}
         <section className="table-card content">
@@ -298,6 +406,21 @@ export default function BookingApproval() {
             <table className="office-table">
               <thead>
                 <tr>
+                  {activeTab === "upcoming" && hasPermission("bookings.approve") && (
+                    <th className="table-col-check">
+                      <input
+                        type="checkbox"
+                        className="table-checkbox"
+                        aria-label="Select all booking requests on this page"
+                        checked={allVisibleSelected}
+                        disabled={isLoading || pagedRequests.length === 0 || isBulkReviewing || Boolean(busyId)}
+                        onChange={toggleAllVisibleRequests}
+                        ref={(element) => {
+                          if (element) element.indeterminate = someVisibleSelected;
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="table-col-no">No</th>
 
                   <th>
@@ -344,13 +467,13 @@ export default function BookingApproval() {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan={7} className="muted">
+                    <td colSpan={activeTab === "upcoming" && hasPermission("bookings.approve") ? 8 : 7} className="muted">
                       Loading requests...
                     </td>
                   </tr>
                 ) : pagedRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="muted">
+                    <td colSpan={activeTab === "upcoming" && hasPermission("bookings.approve") ? 8 : 7} className="muted">
                       {activeTab === "history" ? "There is no booking request history." : "There are no pending booking change requests."}
                     </td>
                   </tr>
@@ -361,6 +484,18 @@ export default function BookingApproval() {
 
                     return (
                       <tr key={request.id}>
+                        {activeTab === "upcoming" && hasPermission("bookings.approve") && (
+                          <td className="table-col-check">
+                            <input
+                              type="checkbox"
+                              className="table-checkbox"
+                              aria-label={`Select request for booking ${request.booking?.bookingNumber || ""}`}
+                              checked={selectedRequestIdSet.has(request.id)}
+                              disabled={isBulkReviewing || Boolean(busyId)}
+                              onChange={() => toggleRequestSelection(request.id)}
+                            />
+                          </td>
+                        )}
                         <td className="table-col-no">
                           {(safePage - 1) * pageSize + index + 1}
                         </td>
@@ -418,7 +553,7 @@ export default function BookingApproval() {
                               <span className="muted">{request.reviewedBy?.name || "-"} · {formatDate(request.reviewedAt)}</span>
                               {request.rejectionReason && <><br /><span className="muted">{request.rejectionReason}</span></>}
                             </>
-                          ) : busyId === request.id ? (
+                          ) : busyId === request.id || isBulkReviewing ? (
                             <span className="muted">Processing...</span>
                           ) : (
                             <TableRowActions
@@ -498,6 +633,81 @@ export default function BookingApproval() {
           </div>
         </section>
       </div>
+
+      {isBulkApproveOpen && (
+        <ConfirmModal
+          title="Approve selected requests"
+          message={`Approve ${selectedRequestIds.length} selected booking change requests?`}
+          confirmLabel="Approve"
+          onClose={() => setIsBulkApproveOpen(false)}
+          onConfirm={() => reviewSelected("APPROVED")}
+        />
+      )}
+
+      {isBulkRejectOpen && (
+        <div
+          className="modal-overlay"
+          onMouseDown={() => !isBulkReviewing && setIsBulkRejectOpen(false)}
+        >
+          <form
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulk-reject-request-title"
+            onSubmit={handleBulkRejectSubmit}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="modal__header">
+              <h2 className="modal__title" id="bulk-reject-request-title">
+                Reject selected requests
+              </h2>
+              <button
+                type="button"
+                className="modal__close"
+                onClick={() => setIsBulkRejectOpen(false)}
+                aria-label="Close"
+                disabled={isBulkReviewing}
+              >
+                <i className="bi bi-x-lg" aria-hidden="true" />
+              </button>
+            </div>
+            <p className="modal__message">
+              Reject {selectedRequestIds.length} selected requests? The reason
+              will be shared with each requester.
+            </p>
+            <div className="form-stack">
+              <label className="form-field">
+                <span>Rejection reason</span>
+                <textarea
+                  rows="3"
+                  required
+                  placeholder="Explain why these requests are rejected"
+                  value={bulkRejectionReason}
+                  onChange={(event) => setBulkRejectionReason(event.target.value)}
+                  disabled={isBulkReviewing}
+                />
+              </label>
+            </div>
+            <div className="modal__actions">
+              <button
+                type="button"
+                className="btn btn-neutral"
+                onClick={() => setIsBulkRejectOpen(false)}
+                disabled={isBulkReviewing}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-danger"
+                disabled={isBulkReviewing || !bulkRejectionReason.trim()}
+              >
+                {isBulkReviewing ? "Rejecting..." : "Reject Requests"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {rejectingRequest && (
         <div className="modal-overlay" onMouseDown={closeRejectModal}>
