@@ -183,9 +183,13 @@ function bookingOverlaps(
     return false;
   }
 
-  const calendarExclusiveEnd = new Date(calendarEnd);
-  calendarExclusiveEnd.setUTCDate(calendarExclusiveEnd.getUTCDate() + 1);
-  return start < calendarExclusiveEnd && end > calendarStart;
+  /*
+   * Booking dates are inclusive on the calendar, so a
+   * booking that ends on the window start still covers
+   * that day and a booking that starts on the window
+   * end still covers that day.
+   */
+  return start <= calendarEnd && end >= calendarStart;
 }
 
 function toCalendarBooking(booking) {
@@ -198,9 +202,18 @@ function toCalendarBooking(booking) {
     ? Math.max(1, dayCount(plannedEnd, checkedOutAt || todayString) + 1)
     : 0;
   const isOverdue = activeStay && plannedEnd < todayString;
-  const calendarEnd = overdue
-    ? addDays(checkedOutAt || todayString, 1)
-    : plannedEnd;
+  /*
+   * The end date is the last booked day. An overdue
+   * stay is extended through today, while a stay that
+   * was checked out releases the remaining planned
+   * days from the actual check-out date so they become
+   * available for new bookings.
+   */
+  const calendarEnd = isOverdue
+    ? todayString
+    : booking?.status === "CHECKED_OUT" && checkedOutAt
+      ? checkedOutAt
+      : plannedEnd;
   return {
     ...booking,
     status: isOverdue ? "OVERDUE" : booking?.status,
@@ -221,7 +234,11 @@ function toCalendarBooking(booking) {
     booked_at: booking?.createdAt ? String(booking.createdAt).slice(0, 10) : "",
     started_at: String(booking?.startedAt ?? "").slice(0, 10),
     ended_at: calendarEnd,
-    planned_ended_at: plannedEnd,
+    /*
+     * The tooltip derives the duration as the difference
+     * between start and end, so add the inclusive end day.
+     */
+    planned_ended_at: addDays(calendarEnd, 1),
     display_ended_at: checkedOutAt || (isOverdue ? todayString : plannedEnd),
   };
 }
@@ -376,6 +393,34 @@ export default function CalendarView() {
   }, [rangeStart, windowEnd]);
 
   /*
+   * One month label spans every day of its month
+   */
+  const monthGroups = useMemo(() => {
+    const groups = [];
+
+    dates.forEach((date) => {
+      const key = `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
+      const current = groups[groups.length - 1];
+
+      if (current?.key === key) {
+        current.count += 1;
+        return;
+      }
+
+      groups.push({
+        key,
+        count: 1,
+        label: date.toLocaleDateString("en-US", {
+          month: "long",
+          timeZone: "UTC",
+        }),
+      });
+    });
+
+    return groups;
+  }, [dates]);
+
+  /*
    * The From filter anchors the left edge of the
    * visible range; the To filter anchors the right
    * edge. Without this the calendar would keep its
@@ -448,8 +493,14 @@ export default function CalendarView() {
         const bookingParams = {
           ...searchParams,
           ...(bookingStatusFilter ? { status: bookingStatusFilter } : {}),
+          /*
+           * The end date is inclusive on the calendar, so
+           * look one day back to also fetch a booking that
+           * ends exactly on the first rendered day.
+           */
           overlapStart: `${
-            isExtension ? extensionStart : rangeStart
+            addDays(isExtension ? extensionStart : rangeStart, -1) ||
+            (isExtension ? extensionStart : rangeStart)
           }T00:00:00.000Z`,
           overlapEnd: `${
             isExtension ? extensionEnd : addDays(windowEnd, 1)
@@ -586,7 +637,7 @@ export default function CalendarView() {
 
       const to = Math.min(
         lastIndex,
-        dayCount(rangeStart, end) - 1
+        dayCount(rangeStart, end)
       );
 
       if (to < from) return;
@@ -947,14 +998,14 @@ export default function CalendarView() {
     const calendarStart =
       parseDate(rangeStart);
 
-    const calendarExclusiveEnd =
-      parseDate(addDays(windowEnd, 1));
+    const calendarEnd =
+      parseDate(windowEnd);
 
     if (
       !bookingStart ||
       !bookingEnd ||
       !calendarStart ||
-      !calendarExclusiveEnd
+      !calendarEnd
     ) {
       return {
         left: 0,
@@ -963,7 +1014,8 @@ export default function CalendarView() {
     }
 
     /*
-     * Clamp booking to calendar window
+     * Clamp booking to calendar window. The end date
+     * is the last booked day, so it is inclusive.
      */
     const effectiveStart =
       bookingStart < calendarStart
@@ -971,8 +1023,8 @@ export default function CalendarView() {
         : bookingStart;
 
     const effectiveEnd =
-      bookingEnd > calendarExclusiveEnd
-        ? calendarExclusiveEnd
+      bookingEnd > calendarEnd
+        ? calendarEnd
         : bookingEnd;
 
     const left =
@@ -982,10 +1034,10 @@ export default function CalendarView() {
       ) * DAY_WIDTH;
 
     const width = Math.max(
-      dayCount(
+      (dayCount(
         effectiveStart,
         effectiveEnd
-      ) * DAY_WIDTH,
+      ) + 1) * DAY_WIDTH,
       DAY_WIDTH
     );
 
@@ -1232,7 +1284,7 @@ export default function CalendarView() {
         const conflicts = await loadAllPages("/api/booking", "page", "limit", {
           bedId: destinationBed.id,
           overlapStart: `${startedAt}T00:00:00.000Z`,
-          overlapEnd: `${endedAt}T00:00:00.000Z`,
+          overlapEnd: `${addDays(endedAt, 1)}T00:00:00.000Z`,
         });
         const conflict = conflicts.find((booking) =>
           booking.id !== move.booking.id &&
@@ -1307,7 +1359,7 @@ export default function CalendarView() {
       started_at:
         startedAt.toISOString().slice(0, 10),
       ended_at:
-        addDays(endedAt.toISOString().slice(0, 10), 1),
+        endedAt.toISOString().slice(0, 10),
     });
   }, [dates, hasBookedDay, activeBeds, rangeStart]);
 
@@ -1633,33 +1685,49 @@ export default function CalendarView() {
                 DAY_WIDTH,
             }}
           >
-            {dates.map((date) => (
-              <div
-                key={date.toISOString()}
-                className={`calendar-date ${
-                  isWeekend(date)
-                    ? "is-weekend"
-                    : ""
-                }`}
-                style={{
-                  width: DAY_WIDTH,
-                }}
-              >
-                <span>
-                  {date.toLocaleDateString(
-                    "en-US",
-                    {
-                      weekday: "short",
-                      timeZone: "UTC",
-                    }
-                  )}
-                </span>
+            <div className="calendar-months">
+              {monthGroups.map((group) => (
+                <div
+                  key={group.key}
+                  className="calendar-month"
+                  style={{
+                    width: group.count * DAY_WIDTH,
+                  }}
+                >
+                  <span>{group.label}</span>
+                </div>
+              ))}
+            </div>
 
-                <strong>
-                  {date.getUTCDate()}
-                </strong>
-              </div>
-            ))}
+            <div className="calendar-days">
+              {dates.map((date) => (
+                <div
+                  key={date.toISOString()}
+                  className={`calendar-date ${
+                    isWeekend(date)
+                      ? "is-weekend"
+                      : ""
+                  }`}
+                  style={{
+                    width: DAY_WIDTH,
+                  }}
+                >
+                  <span>
+                    {date.toLocaleDateString(
+                      "en-US",
+                      {
+                        weekday: "short",
+                        timeZone: "UTC",
+                      }
+                    )}
+                  </span>
+
+                  <strong>
+                    {date.getUTCDate()}
+                  </strong>
+                </div>
+              ))}
+            </div>
           </div>
 
         </div>
@@ -1948,7 +2016,7 @@ export default function CalendarView() {
             </div>
             <div className="modal__form">
               <p>Move {bookingMoveDraft.booking.guest?.name || "this booking"} to {bookingMoveDraft.bed.room?.name} / {bookingMoveDraft.bed.name}?</p>
-              <p>{bookingMoveDraft.startedAt} to {addDays(bookingMoveDraft.endedAt, -1)}</p>
+              <p>{bookingMoveDraft.startedAt} to {bookingMoveDraft.endedAt}</p>
               {bookingMoveError && <p className="error-text" role="alert">{bookingMoveError}</p>}
               <div className="modal__actions">
                 <button type="button" className="btn btn-neutral" disabled={isSavingBookingMove} onClick={() => setBookingMoveDraft(null)}>Cancel</button>
