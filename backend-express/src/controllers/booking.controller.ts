@@ -6,8 +6,6 @@ import {
   Prisma,
 } from "../generated/prisma/client.js";
 import * as XLSX from "xlsx";
-import argon2 from "argon2";
-import { randomBytes } from "node:crypto";
 
 import { prisma } from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
@@ -198,7 +196,7 @@ const BOOKING_EXPORT_INCLUDE = {
     select: {
       fullName: true,
       phone: true,
-      user: { select: { email: true } },
+      email: true,
       nationality: true,
       mealType: true,
       gender: true,
@@ -261,7 +259,7 @@ function buildBookingExportRows(bookings: BookingExportRecord[]) {
     Bed: booking.bed.name,
     "Booking Status": booking.status,
     "Resident Name": booking.resident.fullName,
-    Email: booking.resident.user.email,
+    Email: booking.resident.email ?? "",
     Phone: booking.resident.phone,
     Nationality: booking.resident.nationality ?? "",
     "Meal Type": booking.resident.mealType,
@@ -674,12 +672,7 @@ export async function listBookings(
             },
             {
               resident: {
-                user: {
-                  email: {
-                    contains: search,
-                    mode: "insensitive",
-                  },
-                },
+                email: { contains: search, mode: "insensitive" },
               },
             },
             {
@@ -717,12 +710,7 @@ export async function listBookings(
           company: true,
           department: true,
           title: true,
-          user: {
-            select: {
-              email: true,
-              isActive: true,
-            },
-          },
+          email: true,
         },
       },
       bed: {
@@ -1231,7 +1219,7 @@ export async function exportDailyCheckInOutToExcel(req: AuthRequest, res: Respon
         ],
       },
       include: {
-        resident: { select: { fullName: true, phone:true, user: { select: { email: true } },  nationality: true, mealType: true, gender: true, company: true, department: true, title: true } },
+        resident: { select: { fullName: true, phone: true, email: true, nationality: true, mealType: true, gender: true, company: true, department: true, title: true } },
         bed: { include: { room: { select: { name: true } } } },
       },
       orderBy: [{ checkedInAt: "asc" }, { checkedOutAt: "asc" }],
@@ -1248,7 +1236,7 @@ export async function exportDailyCheckInOutToExcel(req: AuthRequest, res: Respon
       Bed: booking.bed.name,
       "Booking Status": booking.status,
       "Resident Name": booking.resident.fullName,
-      "Email": booking.resident.user.email,
+      "Email": booking.resident.email ?? "",
       "Phone": booking.resident.phone,
       
       Nationality: booking.resident.nationality ?? "",
@@ -1301,12 +1289,6 @@ export async function getBookingById(
       include: {
         resident: {
           include: {
-            user: {
-              select: {
-                email: true,
-                isActive: true,
-              },
-            },
             site: {
               select: {
                 id: true,
@@ -1395,11 +1377,8 @@ export async function createBooking(
         where: {
           id: residentId,
           ...getSiteResidentFilter(actor),
-          user: { isActive: true },
         },
-        include: {
-          user: { select: { email: true } },
-        },
+        select: { id: true, email: true },
       });
       const bed = await tx.bed.findFirst({
         where: {
@@ -1493,13 +1472,13 @@ export async function createBooking(
         },
       });
 
-      return { booking, recipientEmail: resident.user.email };
+      return { booking, recipientEmail: resident.email };
     });
 
     const { booking, recipientEmail } = result;
     let emailSent = false;
 
-    if (await isEmailEnabled()) {
+    if (recipientEmail && await isEmailEnabled()) {
       try {
         const email = buildBookingCreatedEmail({
           residentName: booking.resident.fullName,
@@ -1635,7 +1614,6 @@ async function importBookings(
         row: index + 2,
         fullName: readString(values.fullname),
         email: normalizeEmail(readString(values.email)),
-        password: readString(values.password),
         gender: parseGender(values.gender),
         mealType: readString(values.mealtype),
         phone: readString(values.phone),
@@ -1655,7 +1633,7 @@ async function importBookings(
       };
     });
     const requiredHeaders = allowNewResidents
-      ? ["fullname", "email", "gender", "sitename", "locationname", "floorname", "roomname", "bedname", "started_at", "ended_at"]
+      ? ["fullname", "sitename", "locationname", "floorname", "roomname", "bedname", "started_at", "ended_at"]
       : ["email", "locationname", "floorname", "roomname", "bedname", "started_at", "ended_at"];
     const headers = new Set(Object.keys(rawRows[0]).map(normalizeHeader));
     const missingHeaders = requiredHeaders.filter((header) => !headers.has(header));
@@ -1668,7 +1646,7 @@ async function importBookings(
     const seenEmails = new Set<string>();
     rows.forEach((row) => {
       const issue = (message: string) => errors.push({ row: row.row, fullName: row.fullName, message });
-      if (!row.email || !isValidEmail(row.email)) issue("A valid email is required.");
+      if ((!allowNewResidents && !row.email) || (row.email && !isValidEmail(row.email))) issue("A valid email is required for an existing resident; provided emails must be valid.");
       if (!row.locationName || !row.floorName || !row.roomName || !row.bedName) issue("locationName, floorName, roomName, and bedName are required.");
       if (!row.startedAt || !row.endedAt || row.startedAt >= row.endedAt) issue("Valid started_at and ended_at dates are required; ended_at must be after started_at.");
       if (!BOOKING_IMPORT_STATUSES.has(row.status)) issue("status must be CONFIRMED, IN_HOUSE, HOME_LEAVE, CHECKED_OUT, CANCELLED, or ARCHIVED.");
@@ -1676,8 +1654,11 @@ async function importBookings(
       if (row.email) seenEmails.add(row.email);
     });
 
-    const [existingUsers, beds] = await Promise.all([
-      prisma.user.findMany({ where: { email: { in: [...seenEmails] } }, include: { resident: { include: { site: true } } } }),
+    const [existingResidents, beds] = await Promise.all([
+      seenEmails.size ? prisma.resident.findMany({
+        where: { email: { in: [...seenEmails] } },
+        select: { id: true, email: true, siteId: true },
+      }) : Promise.resolve([]),
       prisma.bed.findMany({
         where: {
           isActive: true,
@@ -1687,7 +1668,12 @@ async function importBookings(
         include: { room: { include: { floor: { include: { location: { include: { site: true } } } } } } },
       }),
     ]);
-    const usersByEmail = new Map(existingUsers.map((user) => [normalizeEmail(user.email), user]));
+    const residentsByEmail = new Map<string, typeof existingResidents>();
+    for (const resident of existingResidents) {
+      if (!resident.email) continue;
+      const key = normalizeEmail(resident.email);
+      residentsByEmail.set(key, [...(residentsByEmail.get(key) ?? []), resident]);
+    }
     const bedsByKey = new Map<string, typeof beds>();
     const normalizeName = (value: string) => value.trim().toLowerCase();
     const bedKeyFor = (bed: (typeof beds)[number]) => allowNewResidents
@@ -1701,23 +1687,18 @@ async function importBookings(
       bedsByKey.set(key, [...(bedsByKey.get(key) ?? []), bed]);
     }
     for (const row of rows) {
-      const user = usersByEmail.get(row.email);
-      if (user && !user.resident) {
-        errors.push({ row: row.row, fullName: row.fullName, message: "The email belongs to an account that is not a resident." });
-      } else if (user && !user.isActive) {
-        errors.push({ row: row.row, fullName: row.fullName, message: "The resident account is inactive." });
-      }
-      if (!user && !allowNewResidents) errors.push({ row: row.row, fullName: row.fullName, message: "No existing resident account was found for this email." });
-      if (!user && allowNewResidents) {
+      const matchedResidents = residentsByEmail.get(row.email) ?? [];
+      const matchedResident = matchedResidents.length === 1 ? matchedResidents[0] : null;
+      if (matchedResidents.length > 1) errors.push({ row: row.row, fullName: row.fullName, message: "This email matches multiple residents; use a unique email or import the booking with a new resident record." });
+      if (!matchedResident && !allowNewResidents) errors.push({ row: row.row, fullName: row.fullName, message: "No resident was found for this email." });
+      if (!matchedResident && allowNewResidents) {
         if (!row.fullName) errors.push({ row: row.row, fullName: row.fullName, message: "fullName is required for a new resident." });
-        if (!row.gender) errors.push({ row: row.row, fullName: row.fullName, message: "gender must be MALE, FEMALE, or OTHER for a new resident." });
         if (!row.siteName) errors.push({ row: row.row, fullName: row.fullName, message: "siteName is required for a new resident." });
-        if (row.password && row.password.length < 8) errors.push({ row: row.row, fullName: row.fullName, message: "A password must be at least 8 characters when provided." });
       }
       const bedKey = rowBedKeyFor(row);
       const matches = bedsByKey.get(bedKey) ?? [];
       if (matches.length !== 1) errors.push({ row: row.row, fullName: row.fullName, message: matches.length ? "siteName, locationName, floorName, roomName, and bedName do not uniquely identify a bed." : "Bed not found, inactive, not bookable, or not accessible. Check the site, location, floor, room, and bed names." });
-      else if (user?.resident && user.resident.siteId !== matches[0].room.floor.location.siteId) {
+      else if (matchedResident && matchedResident.siteId !== matches[0].room.floor.location.siteId) {
         errors.push({ row: row.row, fullName: row.fullName, message: "The resident and room must belong to the same site." });
       }
     }
@@ -1731,21 +1712,24 @@ async function importBookings(
       for (const row of rows) {
         const bedKey = rowBedKeyFor(row);
         const bed = (bedsByKey.get(bedKey) ?? [])[0];
-        let residentId = usersByEmail.get(row.email)?.resident?.id;
+        let residentId = (residentsByEmail.get(row.email) ?? [])[0]?.id;
         if (!residentId && allowNewResidents) {
-          const password = await argon2.hash(row.password || randomBytes(32).toString("hex"), { type: argon2.argon2id });
-          const user = await tx.user.create({
+          const resident = await tx.resident.create({
             data: {
-              email: row.email, password, isActive: true,
-              resident: { create: {
-                siteId: bed.room.floor.location.siteId, fullName: row.fullName, phone: row.phone || null,
-                gender: row.gender!, nationality: row.nationality || null, mealType: row.mealType || null,
-                company: row.company || null, department: row.department || null, title: row.title || null,
-              } },
-            }, include: { resident: { include: { site: true } } },
+              email: row.email || null,
+              siteId: bed.room.floor.location.siteId,
+              fullName: row.fullName,
+              phone: row.phone || null,
+              gender: row.gender,
+              nationality: row.nationality || null,
+              mealType: row.mealType || null,
+              company: row.company || null,
+              department: row.department || null,
+              title: row.title || null,
+            },
           });
-          residentId = user.resident!.id;
-          usersByEmail.set(row.email, user);
+          residentId = resident.id;
+          if (row.email) residentsByEmail.set(row.email, [resident]);
         }
         if (!residentId) throw new Error("Existing resident could not be resolved.");
         const conflict = await validateBookingDates(tx, { bedId: bed.id, startedAt: row.startedAt!, endedAt: row.endedAt! });
@@ -1787,7 +1771,7 @@ async function importBookings(
       return;
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      sendError(res, 409, "A conflicting booking or resident account already exists.");
+      sendError(res, 409, "A conflicting booking or resident record already exists.");
       return;
     }
     console.error("Booking import error:", error);
@@ -1855,7 +1839,7 @@ export async function checkInBooking(
       const result = await tx.booking.findUniqueOrThrow({
         where: { id: existing.id },
         include: {
-          resident: { include: { user: true } },
+          resident: true,
           bed: {
             include: {
               room: {
@@ -1888,11 +1872,11 @@ export async function checkInBooking(
       return result;
     });
 
-    const recipientEmail = booking.resident.user.email;
+    const recipientEmail = booking.resident.email;
     const location = booking.bed.room.floor.location;
     let emailSent = false;
 
-    if (await isEmailEnabled()) {
+    if (recipientEmail && await isEmailEnabled()) {
       try {
         const email = buildCheckInWelcomeEmail({
           residentName: booking.resident.fullName,
@@ -2638,7 +2622,7 @@ export async function updateBooking(
 
       if (residentId !== undefined) {
         const resident = await tx.resident.findFirst({
-          where: { id: targetResidentId, ...getSiteResidentFilter(actor), user: { isActive: true } },
+          where: { id: targetResidentId, ...getSiteResidentFilter(actor) },
           select: { id: true },
         });
         if (!resident) {
@@ -2956,7 +2940,7 @@ export async function checkOutBooking(
       return tx.booking.findUniqueOrThrow({
         where: { id: existing.id },
         include: {
-          resident: { include: { user: true } },
+          resident: true,
           bed: {
             include: {
               room: {
@@ -2976,11 +2960,11 @@ export async function checkOutBooking(
       });
     });
 
-    const recipientEmail = booking.resident.user.email;
+    const recipientEmail = booking.resident.email;
     const location = booking.bed.room.floor.location;
     let emailSent = false;
 
-    if (await isEmailEnabled()) {
+    if (recipientEmail && await isEmailEnabled()) {
       try {
         const email = buildCheckOutGoodbyeEmail({
           residentName: booking.resident.fullName,
@@ -3078,7 +3062,7 @@ export async function sendNearEndReminder(
         ...getSiteBookingFilter(actor),
       },
       include: {
-        resident: { include: { user: true } },
+        resident: true,
         bed: {
           include: {
             room: {
@@ -3116,7 +3100,12 @@ export async function sendNearEndReminder(
       return;
     }
 
-    const recipientEmail = booking.resident.user.email;
+    const recipientEmail = booking.resident.email;
+    if (!recipientEmail) {
+      sendError(res, 409, "This resident has no email address for reminders.");
+      return;
+    }
+
     const location = booking.bed.room.floor.location;
 
     const email = buildBookingNearEndEmail({

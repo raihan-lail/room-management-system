@@ -17,7 +17,7 @@ import { buildComplaintRejectedEmail } from "../mails/complaints-rejected.js";
 import { buildComplaintResolvedEmail } from "../mails/complaints-resolved.js";
 import { auditActor } from "../services/audit.service.js";
 import { sendEmail } from "../services/email.service.js";
-import { notifyActor, notifyUsers } from "../services/notification.service.js";
+import { notifyActor } from "../services/notification.service.js";
 import { isEmailEnabled } from "../services/setting.service.js";
 import { formatTimestamp } from "../helpers/date.helper.js";
 
@@ -415,7 +415,7 @@ export async function assignComplaint(
       select: {
         id: true,
         assignedToId: true,
-        booking: { select: { resident: { select: { userId: true, siteId: true } } } },
+        booking: { select: { resident: { select: { siteId: true } } } },
       },
     });
 
@@ -462,13 +462,6 @@ export async function assignComplaint(
       before: { assignedToId: complaint.assignedToId },
       after: { assignedToId: updated.assignedToId },
     });
-    await notifyUsers([complaint.booking.resident.userId], {
-      title: "Complaint updated",
-      message: "Your complaint assignment has been updated.",
-      type: "INFO",
-      link: `/resident/complaints/${updated.id}`,
-    });
-
     res.status(200).json({
       message: "Complaint assignment updated.",
       data: updated,
@@ -524,9 +517,8 @@ export async function updateComplaintStatus(
             resident: {
               select: {
                 fullName: true,
-                userId: true,
                 siteId: true,
-                user: { select: { email: true } },
+                email: true,
               },
             },
             bed: {
@@ -624,21 +616,14 @@ export async function updateComplaintStatus(
       before: complaint,
       after: updated,
     });
-    await notifyUsers([complaint.booking.resident.userId], {
-      title: "Complaint status updated",
-      message: `Your complaint status is now ${updated.status.replaceAll("_", " ").toLowerCase()}.`,
-      type: "INFO",
-      link: `/resident/complaints/${updated.id}`,
-    });
-
     if (
       status === ComplaintStatus.RESOLVED ||
       status === ComplaintStatus.REJECTED
     ) {
-      const recipientEmail = complaint.booking.resident.user.email;
+      const recipientEmail = complaint.booking.resident.email;
       const location = complaint.booking.bed.room.floor.location;
 
-      if (await isEmailEnabled()) {
+      if (recipientEmail && await isEmailEnabled()) {
         try {
           const common = {
             residentName: complaint.booking.resident.fullName,
@@ -736,7 +721,7 @@ export async function updateComplaintPriority(
       select: {
         id: true,
         priority: true,
-        booking: { select: { resident: { select: { userId: true } } } },
+        booking: { select: { resident: { select: { id: true } } } },
       },
     });
 
@@ -758,13 +743,6 @@ export async function updateComplaintPriority(
       before: { priority: complaint.priority },
       after: { priority: updated.priority },
     });
-    await notifyUsers([complaint.booking.resident.userId], {
-      title: "Complaint updated",
-      message: `Your complaint priority is now ${updated.priority.toLowerCase()}.`,
-      type: "INFO",
-      link: `/resident/complaints/${updated.id}`,
-    });
-
     res.status(200).json({
       message: "Complaint priority updated successfully.",
       data: updated,

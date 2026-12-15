@@ -45,7 +45,7 @@ async function findBookingByComplaintToken(bookingId: string, token: string) {
             select: {
               fullName: true,
               siteId: true,
-              user: { select: { email: true } },
+              email: true,
             },
           },
           bed: {
@@ -187,10 +187,10 @@ export async function submitComplaintFeedback(
       link: `/bookings/complains/${complaint.id}`,
     });
 
-    const recipientEmail = booking.resident.user.email;
+    const recipientEmail = booking.resident.email;
     const location = booking.bed.room.floor.location;
 
-    if (await isEmailEnabled()) {
+    if (recipientEmail && await isEmailEnabled()) {
       try {
         const email = buildComplaintSubmittedEmail({
           residentName: booking.resident.fullName,

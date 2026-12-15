@@ -1,7 +1,6 @@
 type ImportResidentRow = {
    fullName: string;
   email: string;
-  password: string;
   phone: string;
   siteName: string;
   gender: string;

@@ -228,7 +228,7 @@ function toCalendarBooking(booking) {
       site: bed?.room?.floor?.location?.site?.name ?? "",
       dept: resident?.department ?? "",
       meal_type: resident?.mealType ?? "",
-      email: resident?.user?.email ?? "",
+      email: resident?.email ?? "",
       phone: resident?.phone ?? "",
     },
     booked_at: booking?.createdAt ? String(booking.createdAt).slice(0, 10) : "",

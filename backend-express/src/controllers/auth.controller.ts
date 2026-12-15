@@ -50,11 +50,6 @@ export async function login(
             },
           },
         },
-        resident: {
-          include: {
-            site: true,
-          },
-        },
       },
     });
 
@@ -82,10 +77,7 @@ export async function login(
         req,
         {
           userId: user.id,
-          name:
-            user.employee?.name ??
-            user.resident?.fullName ??
-            null,
+          name: user.employee?.name ?? null,
         },
         {
           action: "login_failed",
@@ -106,10 +98,7 @@ export async function login(
         req,
         {
           userId: user.id,
-          name:
-            user.employee?.name ??
-            user.resident?.fullName ??
-            null,
+          name: user.employee?.name ?? null,
         },
         {
           action: "login_failed",
@@ -125,18 +114,7 @@ export async function login(
       return;
     }
 
-    if (user.employee && user.resident) {
-      console.error(
-        `Account ${user.id} has both employee and resident profiles`
-      );
-
-      res.status(403).json({
-        message: "Account configuration error. Please contact the administrator.",
-      });
-      return;
-    }
-
-    if (!user.employee && !user.resident) {
+    if (!user.employee) {
       await auditActor(
         req,
         { userId: user.id, name: null },
@@ -144,7 +122,7 @@ export async function login(
           action: "login_failed",
           resource: "auth",
           resourceId: user.id,
-          description: `Login blocked: no employee or resident profile for ${user.email}`,
+          description: `Login blocked: no employee profile for ${user.email}`,
         }
       );
 
@@ -154,23 +132,7 @@ export async function login(
       return;
     }
 
-    const actorName =
-      user.employee?.name ??
-      user.resident?.fullName ??
-      null;
-
-    if (user.resident) {
-      await auditActor(req, { userId: user.id, name: actorName }, {
-        action: "login_failed",
-        resource: "auth",
-        resourceId: user.id,
-        description: `Resident login blocked for ${user.email}`,
-      });
-      res.status(403).json({
-        message: "Resident access to the system is unavailable.",
-      });
-      return;
-    }
+    const actorName = user.employee.name;
 
     const authUser = await buildAuthUser(user.id);
 
@@ -182,8 +144,7 @@ export async function login(
     }
 
     const accountType = authUser.accountType;
-    const redirectTo =
-      accountType === "resident" ? "/resident/history" : "/dashboard";
+    const redirectTo = "/dashboard";
 
     const token = generateAccessToken(
       user.id,
@@ -245,15 +206,9 @@ export async function logout(
       auditUserId = payload.userId;
       const who = await prisma.user.findUnique({
         where: { id: payload.userId },
-        include: {
-          employee: { select: { name: true } },
-          resident: { select: { fullName: true } },
-        },
+        include: { employee: { select: { name: true } } },
       });
-      auditName =
-        who?.employee?.name ??
-        who?.resident?.fullName ??
-        null;
+      auditName = who?.employee?.name ?? null;
       (req as Request & { userId?: string }).userId = payload.userId;
     } catch {
      
@@ -300,19 +255,6 @@ export async function me(
     if (!authUser) {
       res.status(401).json({
         message: "User not found",
-      });
-      return;
-    }
-
-    if (authUser.accountType === "resident") {
-      res.clearCookie("access_token", {
-        httpOnly: true,
-        secure: cookieSecure(),
-        sameSite: "lax",
-        path: "/",
-      });
-      res.status(403).json({
-        message: "Resident access to the system is unavailable.",
       });
       return;
     }

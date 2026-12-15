@@ -79,7 +79,7 @@ function toMapBooking(bed) {
       country: resident?.nationality ?? "",
       dept: resident?.department ?? "",
       meal_type: resident?.mealType ?? "",
-      email: resident?.user?.email ?? "",
+      email: resident?.email ?? "",
       phone: resident?.phone ?? "",
     },
     booked_at: booking?.createdAt

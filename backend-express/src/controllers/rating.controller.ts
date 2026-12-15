@@ -4,7 +4,7 @@ import { FeedbackTokenType } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
 import { auditActor } from "../services/audit.service.js";
-import { notifyActor, notifyUsers } from "../services/notification.service.js";
+import { notifyActor } from "../services/notification.service.js";
 import { hashFeedbackToken } from "../services/feedback-token.service.js";
 import {
   getActorOrRespond,
@@ -231,11 +231,7 @@ export async function listRatings(
                   id: true,
                   fullName: true,
                   phone: true,
-                  user: {
-                    select: {
-                      email: true,
-                    },
-                  },
+                  email: true,
                 },
               },
 
@@ -440,7 +436,6 @@ async function findBookingByRatingToken(bookingId: string, token: string) {
           rating: { select: { id: true } },
           resident: {
             select: {
-              userId: true,
               fullName: true,
             },
           },
@@ -577,7 +572,6 @@ export async function submitRatingFeedback(
     await auditActor(
       req,
       {
-        userId: feedbackToken.booking.resident.userId,
         name: feedbackToken.booking.resident.fullName,
       },
       {
@@ -588,12 +582,6 @@ export async function submitRatingFeedback(
         after: rating,
       }
     );
-
-    await notifyUsers([feedbackToken.booking.resident.userId], {
-      title: "Rating received",
-      message: "Thank you for rating your stay.",
-      type: "SUCCESS",
-    });
 
     res.status(201).json({
       message: "Booking rating submitted successfully.",
