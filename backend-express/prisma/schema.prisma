@@ -20,7 +20,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   employee Employee?
-  resident Resident?
+  
   notifications Notification[]
   auditLogs AuditLog[] @relation("AuditLogActor")
   emailLogs EmailLog[]
@@ -233,11 +233,12 @@ enum Gender {
 
 model Resident {
   id          String   @id @default(cuid())
-  userId      String @unique
+  
   siteId      String
+  email       String?
   fullName    String
   phone       String?
-  gender      Gender
+  gender      Gender?
   nationality String?
   mealType    String?
   company     String?
@@ -249,7 +250,7 @@ model Resident {
 
   site Site? @relation(fields: [siteId], references: [id])
 
-   user User @relation(fields: [userId], references: [id])
+  
 
   bookings Booking[]
 

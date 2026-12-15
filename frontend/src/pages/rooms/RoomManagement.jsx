@@ -1096,7 +1096,7 @@ export default function RoomManagement() {
                     <div className="detail-grid">
                       {Object.entries({
                         Name: selectedBooking.resident?.fullName,
-                        Email: selectedBooking.resident?.user?.email,
+                        Email: selectedBooking.resident?.email,
                         Phone: selectedBooking.resident?.phone,
                         Gender: selectedBooking.resident?.gender,
                         Nationality: selectedBooking.resident?.nationality,

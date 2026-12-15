@@ -167,7 +167,7 @@ export default function BookingHistory() {
 
               <div className="resident-profile__item">
                 <dt>Email</dt>
-                <dd>{resident.user?.email || "-"}</dd>
+                <dd>{resident.email || "-"}</dd>
                
               </div>
             </dl>

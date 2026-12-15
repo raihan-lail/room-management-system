@@ -7,7 +7,6 @@ This document describes the deployed application structure and the data model de
 ```mermaid
 flowchart LR
   Employee[Employee browser]
-  Resident[Resident browser]
   Frontend[React + Vite frontend]
   API[Express API<br/>Bun + TypeScript]
   WS[WebSocket notification endpoint]
@@ -16,7 +15,6 @@ flowchart LR
   Proxy[Caddy reverse proxy]
 
   Employee -->|HTTPS| Proxy
-  Resident -->|HTTPS| Proxy
   Proxy --> Frontend
   Frontend -->|HTTP JSON<br/>httpOnly cookie| API
   Frontend <-->|WebSocket<br/>single-use ticket| WS
@@ -32,7 +30,7 @@ In the Compose deployment, Caddy is the public entry point; it serves the fronte
 ```mermaid
 flowchart TB
   subgraph Client[Frontend: React + Vite]
-    Pages[Employee and resident pages]
+    Pages[Employee pages]
     Auth[AuthProvider and protected routes]
     ApiClient[API client<br/>fetch + credentials include]
     Socket[Notification WebSocket client]
@@ -66,11 +64,11 @@ flowchart TB
   Services --> Mail
 ```
 
-The API mounts routers under `/api`: auth, employees, roles, sites, permissions, locations, rooms, beds, notifications, audit logs, room allocations, residents, bookings, booking approvals, dashboard, and email logs. Authentication and authorization middleware protect routes according to account type and permissions. The frontend applies matching route guards for employee pages. The schema also contains complaint and rating data models.
+The API mounts routers under `/api`: auth, employees, roles, sites, permissions, locations, rooms, beds, notifications, audit logs, room allocations, residents, bookings, booking approvals, dashboard, and email logs. Authentication and authorization middleware protect employee routes according to permissions. Residents are profile records rather than login accounts; public complaint and rating routes use booking feedback tokens.
 
 ## Use cases
 
-The use cases below describe the domain supported by the application and data model. An employee's available actions depend on their assigned roles and permissions. Resident-facing use is represented by the resident account and booking data; the mounted frontend routes are employee-focused.
+The use cases below describe the domain supported by the application and data model. An employee's available actions depend on their assigned roles and permissions. Residents do not sign in; they can submit complaints or ratings from public booking links delivered by email when an email address is available.
 
 ```mermaid
 flowchart LR
@@ -101,9 +99,6 @@ flowchart LR
   Admin --> UCAccess
   Admin --> UCInventory
   Admin --> UCAudit
-  Resident --> UCAuth
-  Resident --> UCBooking
-  Resident --> UCNotify
   Resident --> UCComplaint
   Resident --> UCRating
   Employee --> UCComplaint
@@ -123,8 +118,8 @@ flowchart LR
 
   Employee -->|Credentials, inventory and booking actions| RMS
   RMS -->|Pages' data, access results, notifications| Employee
-  Resident -->|Account and booking-related requests| RMS
-  RMS -->|Booking information and status updates| Resident
+  Resident -->|Submit complaint or rating with booking link| RMS
+  RMS -->|Feedback link by email when address is available| Resident
   RMS -->|Email messages| Mail
   Mail -->|Delivery result| RMS
   RMS <-->|Accounts, permissions, inventory, bookings,<br/>events, notifications and logs| Store
@@ -134,9 +129,9 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  Actor[Employee or resident]
+  Actor[Employee or feedback-link visitor]
   UI[React frontend]
-  Auth[Authenticate and authorize request]
+  Auth[Authenticate employee or validate feedback token]
   Handler[Express route and controller]
   Domain[Validate and apply domain operation]
   DB[(PostgreSQL via Prisma)]
@@ -149,7 +144,7 @@ flowchart TB
   Response[HTTP JSON response]
 
   Actor -->|Input| UI
-  UI -->|Credentialed HTTP request| Auth
+  UI -->|HTTP request| Auth
   Auth -->|Rejected| Response
   Auth -->|Allowed| Handler
   Handler --> Domain
@@ -214,11 +209,11 @@ A home leave can start immediately or on a future date. Future-dated home leaves
 
 A resident cannot hold overlapping active bookings. Booking creation, updates, and extensions reject any date range that overlaps the resident's existing `CONFIRMED`, `IN_HOUSE`, or `HOME_LEAVE` bookings, preventing double-booking across beds. A bed whose status is `HOME_LEAVE` is held for the resident and cannot be booked for any dates, and it is excluded from vacant-bed selection and calendar moves, until the resident returns and the bed status changes.
 
-Staff with `bookings.import` can choose either to import bookings for existing residents or import bookings while adding new resident accounts. The existing-resident template matches by email and location, floor, room, and bed; it rejects emails without an active resident account. The add-resident template can create accounts from the supplied profile, with an optional password (a secure random password is generated when omitted), matching beds by site, location, floor, room, and bed. Its optional status field accepts `CONFIRMED`, `IN_HOUSE`, `HOME_LEAVE`, `CHECKED_OUT`, `CANCELLED`, or `ARCHIVED`; date-based status inference applies except that `CANCELLED` and `ARCHIVED` are preserved. Both paths validate row data and bed access, record booking events, refresh bed statuses, and write an audit log and completion notification. Each batch is transactional, so a booking conflict prevents the batch from being committed.
+Staff with `bookings.import` can import bookings for existing residents by email, or import bookings with new resident profiles. The add-resident template allows email to be blank and creates no login accounts; imported residents with an email can receive booking lifecycle messages and feedback links. Beds are matched by location, floor, room, and bed for existing residents, and by site, location, floor, room, and bed when adding residents. The optional status field accepts `CONFIRMED`, `IN_HOUSE`, `HOME_LEAVE`, `CHECKED_OUT`, `CANCELLED`, or `ARCHIVED`; date-based status inference applies except that `CANCELLED` and `ARCHIVED` are preserved. Both paths validate row data and bed access, record booking events, refresh bed statuses, and write an audit log and completion notification. Each batch is transactional, so a booking conflict prevents the batch from being committed.
 
 Bookings can be permanently deleted individually or in bulk from the table view. Deletion removes the booking's dependent lifecycle records in one transaction, refreshes the affected bed statuses, and writes an audit log and notification.
 
-Residents with the `resident.delete` permission can also be permanently deleted individually or in bulk from the resident table. Resident deletion removes the login account, notifications, bookings, and booking dependents in one transaction, refreshes affected bed statuses, and writes an audit log and notification.
+Employees with the `resident.delete` permission can permanently delete resident profiles individually or in bulk. Deletion removes the resident, bookings, and booking dependents in one transaction, refreshes affected bed statuses, and writes an audit log and employee notification.
 
 Booking edits, date extensions, cancellations, archiving, and calendar moves are recorded as `BookingChangeRequest` records. The booking stays unchanged while a request is pending. Staff with `bookings.approve` can approve or reject requests; approval revalidates resident and bed availability before applying edits and refreshing affected bed statuses. Check-in and check-out remain immediate lifecycle operations, while home leave starts immediately for today or earlier and is activated automatically on its scheduled start date when dated in the future. The calendar treats a booking's end date as its last booked day, so blocks and drag-selected ranges include that date. Once a resident checks out, the calendar releases the remaining planned days from the actual check-out date so they can be booked again. The calendar also lists beds belonging to allocated rooms as full-range `ALLOCATED` blocks labeled with the allocation purpose, and those beds cannot be booked.
 
@@ -243,9 +238,9 @@ flowchart TD
   Save --> End
 ```
 
-At check-in the system creates a random complaint token for the booking, stores only its SHA-256 hash in `FeedbackToken`, and includes a public link (`/booking/:bookingId/complaint/:token`) in the check-in welcome email. The public feedback endpoints resolve the booking from the token hash, require the link to be unexpired, and only accept submissions while the booking is `IN_HOUSE` or `HOME_LEAVE`. Submitted complaints are recorded like any other complaint and appear in the staff complaint views at `/bookings/complains`. Staff can change a complaint's priority (`PATCH /api/complaint/:id/priority`) and status (`PATCH /api/complaint/:id/status`) from the complaint details page, and filter the complaints table by status and priority. The filtered set can be exported to Excel through `GET /api/complaint/export`.
+At check-in the system creates a random complaint token for the booking, stores only its SHA-256 hash in `FeedbackToken`, and includes a public link (`/booking/:bookingId/complaint/:token`) in the welcome email when the resident has an email address. The public feedback endpoints resolve the booking from the token hash, require the link to be unexpired, and only accept submissions while the booking is `IN_HOUSE` or `HOME_LEAVE`. Submitted complaints are recorded like any other complaint and appear in the staff complaint views at `/bookings/complains`. Staff can change a complaint's priority (`PATCH /api/complaint/:id/priority`) and status (`PATCH /api/complaint/:id/status`) from the complaint details page, and filter the complaints table by status and priority. The filtered set can be exported to Excel through `GET /api/complaint/export`.
 
-At check-out the system creates a single-use rating token and includes a public link (`/booking/:bookingId/rating/:token`) in the goodbye email. Submitting a rating marks the token as used inside the same transaction that stores the rating, so the link cannot be reused; only `CHECKED_OUT` or `ARCHIVED` bookings can be rated. Ratings are exposed to staff through the mounted `/api/rating` routes and the `/bookings/rating` page.
+At check-out the system creates a single-use rating token and includes a public link (`/booking/:bookingId/rating/:token`) in the goodbye email when the resident has an email address. Submitting a rating marks the token as used inside the same transaction that stores the rating, so the link cannot be reused; only `CHECKED_OUT` or `ARCHIVED` bookings can be rated. Ratings are exposed to staff through the mounted `/api/rating` routes and the `/bookings/rating` page.
 
 ## Request and data flows
 
@@ -305,7 +300,7 @@ flowchart LR
 
 Booking records connect residents to beds and preserve lifecycle timestamps and status. Home-leave records and booking events capture related lifecycle information. Email, notification, and audit records provide operational history. Specific side effects depend on the endpoint and action.
 
-Booking creation sends a confirmation email, and check-in sends a welcome email describing the site, location, room, and bed, with the welcome book and guide attachments from `backend-express/public/attachment`. Check-out sends a goodbye email with a stay summary including total days. From the Near End Date tab, frontdesk staff can send a near-end reminder email asking the resident to contact reception to extend. When a booking change request is submitted, all active employees with `bookings.approve` permission, plus global superadmins, receive a notification email with the request details. All outbound email is gated by the global `email_enabled` system setting, which staff toggle from the Email Logs page.
+Booking creation sends a confirmation email when the resident has an email address. Check-in sends a welcome email with a complaint link, and check-out sends a goodbye email with a rating link, when an address is available. Near-end reminders require an email address. When a booking change request is submitted, all active employees with `bookings.approve` permission, plus global superadmins, receive a notification email with the request details. All outbound email is gated by the global `email_enabled` system setting, which staff toggle from the Email Logs page.
 
 ### Notification connection
 
@@ -359,7 +354,7 @@ erDiagram
   }
   RESIDENT {
     string id PK
-    string userId FK,UK
+    string email NULL
     string siteId FK
     string fullName
     string phone
@@ -477,7 +472,6 @@ erDiagram
   }
 
   USER ||--o| EMPLOYEE : account
-  USER ||--o| RESIDENT : account
   SITE o|--o{ EMPLOYEE : scopes
   SITE o|--o{ ROLE : scopes
   SITE ||--o{ RESIDENT : serves
@@ -511,7 +505,7 @@ erDiagram
 
 ## Data ownership and key relationships
 
-- A `User` is an authentication account and may be linked one-to-one to an `Employee` or `Resident` profile. Users also own notifications and may be referenced as actors, authors, or email recipients.
+- A `User` is an employee authentication account. A `Resident` is a standalone booking profile with an optional email address and no login or user-owned notifications.
 - Employees can belong to a site and receive roles and direct permissions. Roles can be site-scoped and grant permissions. The two join models allow multiple roles/permissions per employee.
 - The physical hierarchy is `Site → Location → Floor → Room → Bed`. Rooms may have one optional `RoomAllocation`; each bed can have multiple booking records over time.
 - A booking belongs to one resident and one bed. It can have home leaves, lifecycle events, complaints, email records, and at most one rating. Complaint threads contain messages and may be assigned to an employee.

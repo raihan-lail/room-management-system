@@ -14,13 +14,6 @@ export async function buildAuthUser(userId: string) {
           },
         },
       },
-      resident: {
-        include: {
-          site: {
-            select: { id: true, name: true },
-          },
-        },
-      },
     },
   });
 
@@ -61,25 +54,6 @@ export async function buildAuthUser(userId: string) {
         site,
         roles: roleNames,
         permissions,
-      },
-    };
-  }
-
-  if (user.resident) {
-    const resident = user.resident;
-
-    return {
-      id: user.id,
-      email: user.email,
-      accountType: "resident" as const,
-      roles: [] as string[],
-      permissions: [] as string[],
-      isSuperadmin: false,
-      resident: {
-        id: resident.id,
-        fullName: resident.fullName,
-        siteId: resident.siteId,
-        siteName: resident.site?.name ?? null,
       },
     };
   }

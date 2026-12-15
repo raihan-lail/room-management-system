@@ -204,8 +204,8 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
     () =>
       residents.map((resident) => ({
         value: resident.id,
-        label: resident.user?.email
-          ? `${resident.fullName} · ${resident.user.email}`
+        label: resident.email
+          ? `${resident.fullName} · ${resident.email}`
           : resident.fullName,
       })),
     [residents],
@@ -300,7 +300,7 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
         ]
       : [
           { label: "Full Name", value: selectedResident?.fullName },
-          { label: "Email", value: selectedResident?.user?.email },
+          { label: "Email", value: selectedResident?.email },
           { label: "Phone", value: selectedResident?.phone },
           { label: "Gender", value: genderLabel },
           { label: "Nationality", value: selectedResident?.nationality },
@@ -421,7 +421,6 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
     if (residentMode === "new") {
       if (
         !newResident.fullName.trim() ||
-        !newResident.email.trim() ||
         !newResident.gender ||
         !newResident.siteId 
        
@@ -713,7 +712,7 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
                       label: "Full Name",
                       type: "text",
                       placeholder: "Full name",
-                      required: true,
+                      required: false,
                     }}
                     value={newResident.fullName}
                     onChange={handleNewResidentChange}
@@ -725,7 +724,7 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
                       label: "Email",
                       type: "email",
                       placeholder: "Email address",
-                      required: true,
+                      required: false,
                     }}
                     value={newResident.email}
                     onChange={handleNewResidentChange}
