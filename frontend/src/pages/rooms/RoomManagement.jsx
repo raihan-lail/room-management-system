@@ -72,6 +72,7 @@ function mapRoomToForm(room) {
     description: room.description ?? "",
     row: room.row ?? "",
     isBookable: room.isBookable === false ? "No" : "Yes",
+    numberOfBeds: getRoomBedCount(room),
   };
 }
 
@@ -266,13 +267,8 @@ export default function RoomManagement() {
     return () => window.clearTimeout(timer);
   }, [loadLocations]);
 
-  const addRoomSchema = useMemo(
-    () => buildRoomSchema(locations, { includeBeds: true }),
-    [locations]
-  );
-
-  const editRoomSchema = useMemo(
-    () => buildRoomSchema(locations, { includeBeds: false }),
+  const roomSchema = useMemo(
+    () => buildRoomSchema(locations),
     [locations]
   );
 
@@ -387,6 +383,7 @@ export default function RoomManagement() {
         description: values.description ?? null,
         row: values.row ?? null,
         isBookable: values.isBookable === "Yes",
+        numberOfBeds: Number(values.numberOfBeds),
       };
 
       await apiRequest(`/api/rooms/${editingRow.id}`, {
@@ -1175,7 +1172,7 @@ export default function RoomManagement() {
 
       {isAddModalOpen && (
         <AddModal
-          schema={addRoomSchema}
+          schema={roomSchema}
           onClose={() => setIsAddModalOpen(false)}
           onSubmit={handleAddRoom}
         />
@@ -1210,7 +1207,7 @@ export default function RoomManagement() {
 
       {editingRow && (
         <AddModal
-          schema={editRoomSchema}
+          schema={roomSchema}
           mode="edit"
           initialValues={editingRow}
           onClose={() => setEditingRow(null)}

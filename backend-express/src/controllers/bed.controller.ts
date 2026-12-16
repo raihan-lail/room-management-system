@@ -288,6 +288,7 @@ export async function listBeds(req: AuthRequest, res: Response) {
           },
           room: {
             include: {
+              _count: { select: { beds: true } },
               allocation: {
                 select: {
                   id: true,

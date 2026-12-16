@@ -47,6 +47,45 @@ type FloorMapActor = Pick<Actor, "siteId" | "roles"> & {
   activeSiteId?: string;
 };
 
+const rotatePoint = (x: number, y: number, degrees: number) => {
+  if (!degrees) return { x, y };
+
+  const radians = (degrees * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+
+  return {
+    x: x * cos - y * sin,
+    y: x * sin + y * cos,
+  };
+};
+
+interface RoomMapObject {
+  id: string;
+  floorMapId: string;
+  roomId: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  zIndex: number;
+}
+
+interface BedMapObject {
+  bedId: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface BedLayout {
+  data: Prisma.FloorMapObjectCreateManyInput[];
+  width: number;
+  height: number;
+}
+
 class FloorMapService {
   /**
    * =========================================================
@@ -122,6 +161,37 @@ class FloorMapService {
           },
         },
       });
+    }
+
+    /**
+     * Floor maps store one BED object per bed inside a placed
+     * ROOM object. Rooms whose bed objects are missing (for
+     * example rooms edited before the sync existed) are
+     * repaired here so the map always matches the bed count.
+     */
+    if (await this.reconcileRoomBeds(floorMap.id)) {
+      floorMap =
+        (await prisma.floorMap.findUnique({
+          where: { id: floorMap.id },
+
+          include: {
+            objects: {
+              include: {
+                room: true,
+                bed: true,
+              },
+
+              orderBy: [
+                {
+                  zIndex: "asc",
+                },
+                {
+                  createdAt: "asc",
+                },
+              ],
+            },
+          },
+        })) ?? floorMap;
     }
 
     return floorMap;
@@ -307,6 +377,422 @@ class FloorMapService {
     }
 
     return updatedMap;
+  }
+
+  /**
+   * =========================================================
+   * SYNC ROOM BEDS ON FLOOR MAP
+   * =========================================================
+   *
+   * Floor maps store one BED object per bed inside a placed
+   * ROOM object. When a room gains beds, this adds matching
+   * map objects so the floor plan shows the new bed count.
+   * Removed beds have their map objects deleted by the
+   * caller before the beds are removed.
+   */
+  async syncRoomBeds(
+    tx: Prisma.TransactionClient,
+    params: {
+      roomId: string;
+      floorId: string;
+      beds: { id: string }[];
+    }
+  ) {
+    if (params.beds.length === 0) return;
+
+    const roomObject = await tx.floorMapObject.findFirst({
+      where: {
+        type: "ROOM",
+        roomId: params.roomId,
+        floorMap: { floorId: params.floorId },
+      },
+      select: {
+        id: true,
+        floorMapId: true,
+        roomId: true,
+        x: true,
+        y: true,
+        width: true,
+        height: true,
+        rotation: true,
+        zIndex: true,
+      },
+    });
+
+    /**
+     * The room is not placed on its floor map, so there is
+     * nothing to update.
+     */
+    if (!roomObject) return;
+
+    const allocation = await tx.roomAllocation.findUnique({
+      where: { roomId: params.roomId },
+      select: { id: true },
+    });
+
+    /**
+     * Allocated rooms deliberately have no bed objects on the
+     * map, so there is nothing to sync.
+     */
+    if (allocation) return;
+
+    const bedObjects = await tx.floorMapObject.findMany({
+      where: {
+        floorMapId: roomObject.floorMapId,
+        type: "BED",
+        bed: { roomId: params.roomId },
+      },
+      select: {
+        bedId: true,
+        x: true,
+        y: true,
+        width: true,
+        height: true,
+      },
+    });
+
+    const layout = this.buildBedLayout(
+      roomObject,
+      bedObjects,
+      params.beds
+    );
+
+    await tx.floorMapObject.createMany({ data: layout.data });
+
+    if (
+      layout.width > roomObject.width ||
+      layout.height > roomObject.height
+    ) {
+      await tx.floorMapObject.update({
+        where: { id: roomObject.id },
+        data: {
+          width: layout.width,
+          height: layout.height,
+        },
+      });
+    }
+
+    /**
+     * Bump the version so an open map editor reloads instead
+     * of overwriting the new bed objects with its old draft.
+     */
+    await tx.floorMap.update({
+      where: { id: roomObject.floorMapId },
+      data: { version: { increment: 1 } },
+    });
+  }
+
+  /**
+   * =========================================================
+   * REPAIR PLACED ROOMS
+   * =========================================================
+   *
+   * Adds any missing bed objects for rooms already placed on
+   * a floor map. This repairs maps created before bed syncing
+   * existed and keeps the map consistent with the room's beds.
+   */
+  private async reconcileRoomBeds(
+    floorMapId: string
+  ): Promise<boolean> {
+    const roomObjects = await prisma.floorMapObject.findMany({
+      where: {
+        floorMapId,
+        type: "ROOM",
+        roomId: { not: null },
+      },
+      select: {
+        id: true,
+        floorMapId: true,
+        roomId: true,
+        x: true,
+        y: true,
+        width: true,
+        height: true,
+        rotation: true,
+        zIndex: true,
+      },
+    });
+
+    const roomIds = roomObjects
+      .map((room) => room.roomId)
+      .filter((roomId): roomId is string => Boolean(roomId));
+
+    if (roomIds.length === 0) return false;
+
+    const allocations = await prisma.roomAllocation.findMany({
+      where: { roomId: { in: roomIds } },
+      select: { roomId: true },
+    });
+    const allocatedRoomIds = new Set(
+      allocations.map((allocation) => allocation.roomId)
+    );
+    const placedRooms = roomObjects.filter(
+      (room) => room.roomId && !allocatedRoomIds.has(room.roomId)
+    );
+
+    if (placedRooms.length === 0) return false;
+
+    const beds = await prisma.bed.findMany({
+      where: {
+        roomId: {
+          in: placedRooms.map((room) => room.roomId as string),
+        },
+      },
+      select: { id: true, roomId: true },
+    });
+
+    if (beds.length === 0) return false;
+
+    const bedObjects = await prisma.floorMapObject.findMany({
+      where: {
+        floorMapId,
+        type: "BED",
+        bedId: { in: beds.map((bed) => bed.id) },
+      },
+      select: {
+        bedId: true,
+        x: true,
+        y: true,
+        width: true,
+        height: true,
+      },
+    });
+
+    const placedBedIds = new Set(
+      bedObjects.map((object) => object.bedId)
+    );
+    const missingByRoom = new Map<string, { id: string }[]>();
+
+    for (const bed of beds) {
+      if (placedBedIds.has(bed.id)) continue;
+
+      const missing = missingByRoom.get(bed.roomId) ?? [];
+      missing.push({ id: bed.id });
+      missingByRoom.set(bed.roomId, missing);
+    }
+
+    if (missingByRoom.size === 0) return false;
+
+    return prisma.$transaction(async (tx) => {
+      /**
+       * Serialize repairs for this map so concurrent loads
+       * cannot insert the same bed object twice.
+       */
+      await tx.$queryRaw`
+        SELECT id FROM "FloorMap" WHERE id = ${floorMapId} FOR UPDATE
+      `;
+
+      let changed = false;
+
+      for (const roomObject of placedRooms) {
+        if (!roomObject.roomId) continue;
+
+        const roomBedIds = beds
+          .filter((bed) => bed.roomId === roomObject.roomId)
+          .map((bed) => bed.id);
+
+        const currentObjects =
+          await tx.floorMapObject.findMany({
+            where: {
+              floorMapId,
+              type: "BED",
+              bedId: { in: roomBedIds },
+            },
+            select: {
+              bedId: true,
+              x: true,
+              y: true,
+              width: true,
+              height: true,
+            },
+          });
+
+        const currentBedIds = new Set(
+          currentObjects.map((object) => object.bedId)
+        );
+        const missing = roomBedIds
+          .filter((bedId) => !currentBedIds.has(bedId))
+          .map((bedId) => ({ id: bedId }));
+
+        if (missing.length === 0) continue;
+
+        const layout = this.buildBedLayout(
+          roomObject,
+          currentObjects,
+          missing
+        );
+
+        await tx.floorMapObject.createMany({ data: layout.data });
+
+        if (
+          layout.width > roomObject.width ||
+          layout.height > roomObject.height
+        ) {
+          await tx.floorMapObject.update({
+            where: { id: roomObject.id },
+            data: {
+              width: layout.width,
+              height: layout.height,
+            },
+          });
+        }
+
+        changed = true;
+      }
+
+      if (changed) {
+        await tx.floorMap.update({
+          where: { id: floorMapId },
+          data: { version: { increment: 1 } },
+        });
+      }
+
+      return changed;
+    });
+  }
+
+  /**
+   * =========================================================
+   * LAY OUT BED OBJECTS
+   * =========================================================
+   *
+   * Places new bed objects after the room's existing beds,
+   * matching their size and spacing, and grows the room so
+   * every new bed stays inside it.
+   */
+  private buildBedLayout(
+    roomObject: RoomMapObject,
+    bedObjects: BedMapObject[],
+    beds: { id: string }[]
+  ): BedLayout {
+    const rotation = roomObject.rotation ?? 0;
+
+    /**
+     * Only beds that sit inside the room are laid out as its
+     * children; standalone beds keep their own positions.
+     */
+    const children = bedObjects
+      .map((bed) => {
+        const local = rotatePoint(
+          bed.x - roomObject.x,
+          bed.y - roomObject.y,
+          -rotation
+        );
+
+        return {
+          x: local.x,
+          y: local.y,
+          width: bed.width,
+          height: bed.height,
+        };
+      })
+      .filter(
+        (bed) =>
+          bed.x + bed.width / 2 >= 0 &&
+          bed.y + bed.height / 2 >= 0 &&
+          bed.x + bed.width / 2 <= roomObject.width &&
+          bed.y + bed.height / 2 <= roomObject.height
+      );
+
+    const [firstChild] = children;
+    const bedWidth = firstChild?.width ?? 90;
+    const bedHeight = firstChild?.height ?? 48;
+
+    let columnStep = bedWidth + 12;
+    let rowStep = bedHeight + 8;
+    let rowStartX = 12;
+    let cursorX = 12;
+    let cursorY = 36;
+
+    if (children.length > 0) {
+      const sorted = [...children].sort(
+        (a, b) => a.y - b.y || a.x - b.x
+      );
+      const rows: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }[][] = [];
+
+      for (const bed of sorted) {
+        const row = rows[rows.length - 1];
+
+        if (
+          row &&
+          Math.abs(row[0].y - bed.y) <= Math.max(1, bedHeight / 4)
+        ) {
+          row.push(bed);
+        } else {
+          rows.push([bed]);
+        }
+      }
+
+      const lastRow = [...rows[rows.length - 1]].sort(
+        (a, b) => a.x - b.x
+      );
+      const previousRow = rows[rows.length - 2]
+        ? [...rows[rows.length - 2]].sort((a, b) => a.x - b.x)
+        : null;
+
+      if (lastRow.length >= 2) {
+        const measured = lastRow[1].x - lastRow[0].x;
+        if (measured > 0) columnStep = measured;
+      }
+
+      if (previousRow) {
+        const measured = lastRow[0].y - previousRow[0].y;
+        if (measured > 0) rowStep = measured;
+      }
+
+      const lastBed = lastRow[lastRow.length - 1];
+
+      rowStartX = lastRow[0].x;
+      cursorX = lastBed.x + columnStep;
+      cursorY = lastBed.y;
+    }
+
+    let requiredWidth = roomObject.width;
+    let requiredHeight = roomObject.height;
+
+    const data = beds.map((bed) => {
+      if (
+        cursorX + bedWidth + 12 > roomObject.width &&
+        cursorX > rowStartX + 0.5
+      ) {
+        cursorX = rowStartX;
+        cursorY += rowStep;
+      }
+
+      const local = { x: cursorX, y: cursorY };
+      const world = rotatePoint(local.x, local.y, rotation);
+
+      cursorX += columnStep;
+
+      requiredWidth = Math.max(requiredWidth, local.x + bedWidth + 12);
+      requiredHeight = Math.max(
+        requiredHeight,
+        local.y + bedHeight + 12
+      );
+
+      return {
+        floorMapId: roomObject.floorMapId,
+        type: "BED" as const,
+        bedId: bed.id,
+        x: roomObject.x + world.x,
+        y: roomObject.y + world.y,
+        width: bedWidth,
+        height: bedHeight,
+        rotation: 0,
+        zIndex: (roomObject.zIndex ?? 0) + 1,
+      };
+    });
+
+    return {
+      data,
+      width: requiredWidth,
+      height: requiredHeight,
+    };
   }
 
   /**
