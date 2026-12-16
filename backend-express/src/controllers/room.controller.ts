@@ -14,6 +14,7 @@ import type { AuthRequest } from "../middleware/auth.middleware.js";
 
 import { notifyActor } from "../services/notification.service.js";
 import { auditActor, auditInTransaction } from "../services/audit.service.js";
+import floorMapService from "../services/floor-map.service.js";
 import * as XLSX from "xlsx";
 import type { ImportRow, RowError } from "../types/room.type.js";
 import { getSiteScope, normalizeHeader, parseBoolean, parseInteger, textValue } from "../utils/excel.js";
@@ -380,7 +381,15 @@ export async function updateRoom(req: AuthRequest, res: Response) {
     if (!actor) return;
 
     const id = req.params.id as string;
-    const { floorId, name, type, description, row, isBookable } = req.body;
+    const {
+      floorId,
+      name,
+      type,
+      description,
+      row,
+      isBookable,
+      numberOfBeds,
+    } = req.body;
 
     const existing = await prisma.room.findFirst({
       where: {
@@ -495,10 +504,103 @@ export async function updateRoom(req: AuthRequest, res: Response) {
       data.isBookable = isBookable;
     }
 
-    const room = await prisma.room.update({
-      where: { id },
-      data,
-      include: { beds: true },
+    if (numberOfBeds !== undefined) {
+      if (
+        !Number.isInteger(numberOfBeds) ||
+        numberOfBeds < 0 ||
+        numberOfBeds > 100
+      ) {
+        return res.status(400).json({
+          message: "numberOfBeds must be an integer between 0 and 100",
+        });
+      }
+
+      if ((data.isBookable ?? existing.isBookable) && numberOfBeds < 1) {
+        return res.status(400).json({
+          message: "Bookable rooms must have at least one bed",
+        });
+      }
+    }
+
+    const currentBeds =
+      numberOfBeds !== undefined
+        ? await prisma.bed.findMany({
+            where: { roomId: id },
+            select: {
+              id: true,
+              name: true,
+              _count: { select: { bookings: true } },
+            },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          })
+        : [];
+
+    const bedsToDelete: string[] = [];
+    const bedsToCreate: { roomId: string; name: string }[] = [];
+
+    if (numberOfBeds !== undefined) {
+      const excess = currentBeds.length - numberOfBeds;
+
+      if (excess > 0) {
+        const removable = currentBeds.slice(currentBeds.length - excess);
+        const withBookings = removable.find(
+          (bed) => bed._count.bookings > 0,
+        );
+
+        if (withBookings) {
+          return res.status(409).json({
+            message: `Cannot remove bed ${withBookings.name} because it has booking records. Deactivate it instead.`,
+          });
+        }
+
+        bedsToDelete.push(...removable.map((bed) => bed.id));
+      } else if (excess < 0) {
+        const usedNames = new Set(currentBeds.map((bed) => bed.name));
+        let bedNumber = 1;
+
+        while (bedsToCreate.length < -excess) {
+          const bedName = `Bed ${bedNumber}`;
+          bedNumber += 1;
+
+          if (usedNames.has(bedName)) continue;
+
+          usedNames.add(bedName);
+          bedsToCreate.push({ roomId: id, name: bedName });
+        }
+      }
+    }
+
+    const room = await prisma.$transaction(async (tx) => {
+      if (bedsToDelete.length > 0) {
+        await tx.floorMapObject.deleteMany({
+          where: { bedId: { in: bedsToDelete } },
+        });
+
+        await tx.bed.deleteMany({ where: { id: { in: bedsToDelete } } });
+      }
+
+      let createdBeds: { id: string }[] = [];
+
+      if (bedsToCreate.length > 0) {
+        createdBeds = await tx.bed.createManyAndReturn({
+          data: bedsToCreate,
+          select: { id: true },
+        });
+      }
+
+      if (createdBeds.length > 0) {
+        await floorMapService.syncRoomBeds(tx, {
+          roomId: id,
+          floorId: data.floorId ?? existing.floorId,
+          beds: createdBeds,
+        });
+      }
+
+      return tx.room.update({
+        where: { id },
+        data,
+        include: { beds: true },
+      });
     });
 
     await notifyActor(req, {
