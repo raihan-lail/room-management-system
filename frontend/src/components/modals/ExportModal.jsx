@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import apiRequest from "../../api/client";
+import SearchableSelect from "./SearchableSelect";
 
 const MODES = [
   { id: "all", label: "All data" },
@@ -37,60 +38,6 @@ function downloadBlob(blob, filename) {
   link.remove();
 
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function SearchableFilterSelect({ field, value, onChange, disabled }) {
-  const [query, setQuery] = useState("");
-
-  const options = field.options ?? [];
-  const search = query.trim().toLowerCase();
-
-  const filteredOptions = search
-    ? options.filter(
-        (option) =>
-          option.label.toLowerCase().includes(search) ||
-          String(option.value).toLowerCase().includes(search),
-      )
-    : options;
-
-  const selectedOption = options.find((option) => option.value === value);
-
-  // Keep the current selection visible even when the search text filters every other option out.
-  const visibleOptions =
-    selectedOption && !filteredOptions.includes(selectedOption)
-      ? [selectedOption, ...filteredOptions]
-      : filteredOptions;
-
-  return (
-    <>
-      <div className="form-field__search">
-        <i className="bi bi-search" aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          placeholder={field.searchPlaceholder ?? "Search..."}
-          aria-label={`Search ${field.label}`}
-          onChange={(event) => setQuery(event.target.value)}
-          disabled={disabled}
-        />
-      </div>
-
-      <select
-        value={value}
-        onChange={(event) => onChange(field.name, event.target.value)}
-        disabled={disabled}
-      >
-        {field.placeholderOption && (
-          <option value="">{field.placeholderOption}</option>
-        )}
-        {visibleOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </>
-  );
 }
 
 export default function ExportModal({
@@ -291,11 +238,16 @@ export default function ExportModal({
                         })}
                       </div>
                     ) : field.type === "select" && field.searchable ? (
-                      <SearchableFilterSelect
-                        field={field}
+                      <SearchableSelect
                         value={filters[field.name] ?? ""}
-                        onChange={handleFilterChange}
+                        options={field.options ?? []}
+                        placeholder={field.placeholderOption}
+                        searchPlaceholder={field.searchPlaceholder ?? "Search..."}
+                        label={field.label}
                         disabled={exporting}
+                        onChange={(nextValue) =>
+                          handleFilterChange(field.name, nextValue)
+                        }
                       />
                     ) : field.type === "select" ? (
                       <select
