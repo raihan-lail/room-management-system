@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toFormValues } from "./addFormSchemas";
+import SearchableSelect from "./SearchableSelect";
 
 const DEFAULT_TEXTAREA_ROWS = 3;
 
@@ -62,65 +63,6 @@ function buildInitialValues(fields, initialValues) {
   }, {});
 }
 
-function SearchableSelect({ field, value, values, onChange }) {
-  const [query, setQuery] = useState("");
-
-  const options = resolveOptions(field, values).map(normalizeOption);
-  const search = query.trim().toLowerCase();
-
-  const filteredOptions = search
-    ? options.filter(
-        (option) =>
-          option.label.toLowerCase().includes(search) ||
-          String(option.value).toLowerCase().includes(search),
-      )
-    : options;
-
-  const selectedOption = options.find(
-    (option) => option.value === value,
-  );
-
-  // Keep the current selection visible even when the
-  // search text filters every other option out.
-  const visibleOptions =
-    selectedOption &&
-    !filteredOptions.some((option) => option.value === value)
-      ? [selectedOption, ...filteredOptions]
-      : filteredOptions;
-
-  return (
-    <>
-      <div className="form-field__search">
-        <i className="bi bi-search" aria-hidden="true" />
-
-        <input
-          type="search"
-          value={query}
-          placeholder={field.searchPlaceholder ?? "Search..."}
-          aria-label={`Search ${field.label}`}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-
-      <select
-        value={value}
-        onChange={(event) => onChange(field.name, event.target.value)}
-        required={field.required}
-      >
-        <option value="">
-          {field.placeholderOption ?? "Select..."}
-        </option>
-
-        {visibleOptions.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </>
-  );
-}
-
 export function ModalField({ field, value, values = {}, onChange }) {
   const handleChange = (event) => {
     onChange(field.name, event.target.value);
@@ -131,10 +73,13 @@ export function ModalField({ field, value, values = {}, onChange }) {
   if (field.type === "select" && field.searchable) {
     control = (
       <SearchableSelect
-        field={field}
         value={value}
-        values={values}
-        onChange={onChange}
+        options={resolveOptions(field, values)}
+        placeholder={field.placeholderOption ?? "Select..."}
+        searchPlaceholder={field.searchPlaceholder ?? "Search..."}
+        label={field.label}
+        required={field.required}
+        onChange={(nextValue) => onChange(field.name, nextValue)}
       />
     );
   } else if (field.type === "select") {

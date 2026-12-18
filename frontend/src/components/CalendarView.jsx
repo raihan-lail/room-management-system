@@ -85,6 +85,13 @@ function statusLabel(status) {
   return STATUS_META[normalizeStatus(status)].label;
 }
 
+function guestBadgeLabel(booking, fallback = "Unknown Guest") {
+  const name = booking?.guest?.name || fallback;
+  const company = booking?.guest?.company;
+
+  return company ? `${name} (${company})` : name;
+}
+
 function parseDate(dateStr) {
   if (!dateStr) return null;
 
@@ -223,6 +230,7 @@ function toCalendarBooking(booking) {
     room: bed?.room?.name ?? "",
     guest: {
       name: resident?.fullName ?? "Unknown resident",
+      company: resident?.company ?? "",
       gender: resident?.gender ?? "",
       country: resident?.nationality ?? "",
       site: bed?.room?.floor?.location?.site?.name ?? "",
@@ -1780,8 +1788,10 @@ export default function CalendarView() {
                       String(booking.status).toUpperCase() === "HOME_LEAVE"
                   )
                 : null;
-              const homeLeaveResident =
-                homeLeaveBooking?.guest?.name || "Unknown resident";
+              const homeLeaveResident = guestBadgeLabel(
+                homeLeaveBooking,
+                "Unknown resident"
+              );
 
               const groupName = `${bed.room?.floor?.location?.name ?? "Unassigned location"} · ${bed.room?.floor?.name ?? "Unassigned floor"}`;
               const allocation = bed.room?.allocation;
@@ -1951,15 +1961,16 @@ export default function CalendarView() {
                             }
                           >
 
-                            <div className="booking-block__name">
-                              {booking?.guest?.name ||
-                                "Unknown Guest"}
-                            </div>
+                            <div className="booking-block__label">
+                              <div className="booking-block__name">
+                                {guestBadgeLabel(booking)}
+                              </div>
 
-                            <div className="booking-block__status">
-                              {statusLabel(
-                                booking?.status
-                              )}
+                              <div className="booking-block__status">
+                                {statusLabel(
+                                  booking?.status
+                                )}
+                              </div>
                             </div>
 
                           </div>
@@ -1999,7 +2010,7 @@ export default function CalendarView() {
           }}
           aria-hidden="true"
         >
-          <div className="booking-block__name">{bookingMovePreview.booking.guest?.name || "Unknown Guest"}</div>
+          <div className="booking-block__name">{guestBadgeLabel(bookingMovePreview.booking)}</div>
           <div className="booking-block__status">{statusLabel(bookingMovePreview.booking.status)}</div>
         </div>
       )}

@@ -2405,6 +2405,136 @@ textarea,
   outline: none;
 }
 
+.search-select {
+  position: relative;
+}
+
+.search-select__trigger {
+  width: 100%;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+  padding: 12px;
+
+  border: 1px solid var(--brand-bold);
+  border-radius: 8px;
+
+  background-color: #ffffff;
+  color: var(--brand-bold);
+
+  font-size: 15px;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.search-select__trigger.is-placeholder {
+  color: #64748b;
+}
+
+.search-select__trigger:hover {
+  background-color: var(--brand-soft);
+}
+
+.search-select__trigger:focus-visible {
+  outline: 2px solid var(--brand-bold);
+  border-color: var(--brand-bold);
+}
+
+.search-select__trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.search-select__value {
+  flex: 1 1 auto;
+
+  min-width: 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-select__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 20;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+  padding: 8px;
+
+  border: 1px solid var(--brand-bold);
+  border-radius: 8px;
+
+  background-color: #ffffff;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.15);
+}
+
+.search-select__options {
+  display: flex;
+  flex-direction: column;
+
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.search-select__option {
+  width: 100%;
+
+  padding: 8px 10px;
+
+  border: 0;
+  border-radius: 6px;
+
+  background: transparent;
+  color: #111827;
+
+  font-size: 13px;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.search-select__option:hover {
+  background-color: var(--brand-soft);
+}
+
+.search-select__option.is-selected {
+  background-color: var(--brand-soft);
+  color: var(--brand-bold);
+  font-weight: 600;
+}
+
+.search-select__empty {
+  padding: 8px 10px;
+
+  color: #64748b;
+  font-size: 13px;
+}
+
+.search-select > .search-select__native {
+  position: absolute;
+
+  width: 1px;
+  height: 1px;
+
+  padding: 0;
+
+  border: 0;
+
+  opacity: 0;
+  pointer-events: none;
+}
+
 .password-input-wrapper {
   position: relative;
   display: flex;
@@ -3710,13 +3840,13 @@ textarea,
 
   border-radius: 5px;
 
-  padding: 3px 6px 3px 9px;
+  padding: 0;
 
   box-sizing: border-box;
 
   cursor: pointer;
 
-  overflow: hidden;
+  overflow: visible;
 
   display: flex;
   flex-direction: column;
@@ -3748,6 +3878,7 @@ textarea,
   z-index: 1000;
   pointer-events: none;
   transform: none;
+  padding: 3px 6px 3px 9px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
 }
 
@@ -3773,7 +3904,36 @@ textarea,
 
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
 
-  z-index: 50;
+  /*
+   * Stay below the sticky room column, header, and
+   * location headings so a long hovered booking
+   * cannot paint over the room and bed names.
+   */
+  z-index: 9;
+}
+
+.booking-block__label {
+  position: sticky;
+
+  left: calc(var(--room-width) + 9px);
+
+  z-index: 5;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  width: max-content;
+  max-width: 100%;
+  height: 100%;
+
+  padding: 3px 6px 3px 9px;
+
+  background: inherit;
+
+  border-radius: 4px;
+
+  box-sizing: border-box;
 }
 
 .booking-block__name {
