@@ -965,16 +965,32 @@ export default function CalendarView() {
     const location = bed.room?.floor?.location;
     return location?.id ? [location.id, location] : null;
   }).filter(Boolean)).values()].sort((a, b) => a.name.localeCompare(b.name)), [beds]);
+
+  /*
+   * Never render every location and floor at once. The
+   * calendar always maps the first location and its first
+   * floor until another one is picked through the filters.
+   */
+  const activeLocationId = locations.some((location) => location.id === selectedLocation)
+    ? selectedLocation
+    : locations[0]?.id ?? "";
+
   const floors = useMemo(() => [...new Map(beds.map((bed) => {
     const floor = bed.room?.floor;
-    return floor?.id && (!selectedLocation || floor.location?.id === selectedLocation)
+    return floor?.id && (!activeLocationId || floor.location?.id === activeLocationId)
       ? [floor.id, floor] : null;
-  }).filter(Boolean)).values()].sort((a, b) => (a.floorNumber ?? 0) - (b.floorNumber ?? 0)), [beds, selectedLocation]);
-  const activeLocationName = locations.find((location) => location.id === selectedLocation)?.name ?? "All locations";
-  const activeFloorName = floors.find((floor) => floor.id === selectedFloor)?.name ?? "All floors";
+  }).filter(Boolean)).values()].sort((a, b) => (a.floorNumber ?? 0) - (b.floorNumber ?? 0)), [beds, activeLocationId]);
+
+  const activeFloorId = floors.some((floor) => floor.id === selectedFloor)
+    ? selectedFloor
+    : floors[0]?.id ?? "";
+
+  const activeLocationName = locations.find((location) => location.id === activeLocationId)?.name ?? "No location";
+  const activeFloorName = floors.find((floor) => floor.id === activeFloorId)?.name ?? "No floor";
+
   const activeBeds = useMemo(() => beds.filter((bed) =>
-    (!selectedLocation || bed.room?.floor?.location?.id === selectedLocation) &&
-    (!selectedFloor || bed.room?.floor?.id === selectedFloor) &&
+    (!activeLocationId || bed.room?.floor?.location?.id === activeLocationId) &&
+    (!activeFloorId || bed.room?.floor?.id === activeFloorId) &&
     (statusFilter !== "ALLOCATED" || Boolean(bed.room?.allocation)) &&
     (statusFilter !== "HOME_LEAVE" || homeLeaveBedIds.has(bed.id))
   ).sort((a, b) => {
@@ -983,7 +999,7 @@ export default function CalendarView() {
     const floorOrder = (a.room?.floor?.floorNumber ?? 0) - (b.room?.floor?.floorNumber ?? 0);
     if (floorOrder) return floorOrder;
     return (a.room?.name ?? "").localeCompare(b.room?.name ?? "") || (a.name ?? "").localeCompare(b.name ?? "");
-  }), [beds, selectedLocation, selectedFloor, statusFilter, homeLeaveBedIds]);
+  }), [beds, activeLocationId, activeFloorId, statusFilter, homeLeaveBedIds]);
 
   /*
    * Calculate booking position
@@ -1566,18 +1582,16 @@ export default function CalendarView() {
         <div className="calendar-filters__dates calendar-filters__locations">
           <label className="calendar-date-filter">
             <span>Location</span>
-            <select value={selectedLocation} onChange={(event) => {
+            <select value={activeLocationId} onChange={(event) => {
               setSelectedLocation(event.target.value);
               setSelectedFloor("");
             }}>
-              <option value="">All locations</option>
               {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
             </select>
           </label>
           <label className="calendar-date-filter">
             <span>Floor</span>
-            <select value={selectedFloor} onChange={(event) => setSelectedFloor(event.target.value)}>
-              <option value="">All floors</option>
+            <select value={activeFloorId} onChange={(event) => setSelectedFloor(event.target.value)}>
               {floors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
             </select>
           </label>

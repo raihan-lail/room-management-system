@@ -272,6 +272,7 @@ enum BookingStatus {
 }
 
 enum HomeLeaveStatus {
+  UPCOMING
   ACTIVE
   RETURNED
   CANCELLED

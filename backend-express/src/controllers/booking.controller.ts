@@ -49,7 +49,7 @@ import {
   createRatingFeedbackToken,
 } from "../services/feedback-token.service.js";
 import { formatTimestamp, formatTimestapWithoutHours } from "../helpers/date.helper.js";
-import { isValidEmail, normalizeEmail, normalizeHeader, parseGender, readString } from "../utils/excel.js";
+import { isValidEmail, normalizeEmail, normalizeHeader, parseBoolean, parseGender, readString } from "../utils/excel.js";
 
 function getResidentPortalUrl(): string | undefined {
   const origin =
@@ -69,6 +69,12 @@ const BOOKING_IMPORT_STATUSES = new Set<BookingStatus>([
   BookingStatus.CANCELLED,
   BookingStatus.ARCHIVED,
 ]);
+
+function addOneYear(date: Date): Date {
+  const result = new Date(date);
+  result.setUTCFullYear(result.getUTCFullYear() + 1);
+  return result;
+}
 
 
 
@@ -1610,6 +1616,11 @@ async function importBookings(
         }
         return null;
       };
+      const homeLeaveValue = values["homeleave?"];
+      const parsedHomeLeave = parseBoolean(homeLeaveValue);
+      const homeLeave = parsedHomeLeave === true;
+      const startedAt = dateValue(values.started_at);
+      const excelEndedAt = dateValue(values.ended_at);
       return {
         row: index + 2,
         fullName: readString(values.fullname),
@@ -1626,10 +1637,14 @@ async function importBookings(
         title: readString(values.title),
         roomName: readString(values.roomname),
         bedName: readString(values.bedname),
-        startedAt: dateValue(values.started_at),
-        endedAt: dateValue(values.ended_at),
+        startedAt,
+        endedAt: homeLeave ? (startedAt ? addOneYear(startedAt) : null) : excelEndedAt,
+        leaveStartedAt: homeLeave ? excelEndedAt : null,
         status: (readString(values.status).toUpperCase() || BookingStatus.CONFIRMED) as BookingStatus,
         notes: readString(values.notes),
+        homeLeave,
+        homeLeaveInvalid:
+          parsedHomeLeave === null && readString(homeLeaveValue) !== "",
       };
     });
     const requiredHeaders = allowNewResidents
@@ -1648,8 +1663,10 @@ async function importBookings(
       const issue = (message: string) => errors.push({ row: row.row, fullName: row.fullName, message });
       if ((!allowNewResidents && !row.email) || (row.email && !isValidEmail(row.email))) issue("A valid email is required for an existing resident; provided emails must be valid.");
       if (!row.locationName || !row.floorName || !row.roomName || !row.bedName) issue("locationName, floorName, roomName, and bedName are required.");
-      if (!row.startedAt || !row.endedAt || row.startedAt >= row.endedAt) issue("Valid started_at and ended_at dates are required; ended_at must be after started_at.");
+      const endOrLeaveStartAt = row.homeLeave ? row.leaveStartedAt : row.endedAt;
+      if (!row.startedAt || !endOrLeaveStartAt || row.startedAt >= endOrLeaveStartAt) issue("Valid started_at and ended_at dates are required; ended_at must be after started_at.");
       if (!BOOKING_IMPORT_STATUSES.has(row.status)) issue("status must be CONFIRMED, IN_HOUSE, HOME_LEAVE, CHECKED_OUT, CANCELLED, or ARCHIVED.");
+      if (row.homeLeaveInvalid) issue("HomeLeave? must be YES or NO; leave blank for NO.");
       if (row.email && seenEmails.has(row.email)) issue("Duplicate email in this Excel file.");
       if (row.email) seenEmails.add(row.email);
     });
@@ -1738,7 +1755,9 @@ async function importBookings(
         if (residentConflict) throw Object.assign(new Error(residentConflict), { importRow: row.row });
         const initialStatus = row.status === BookingStatus.CANCELLED || row.status === BookingStatus.ARCHIVED
           ? row.status
-          : getInitialBookingStatus(row.startedAt!, row.endedAt!);
+          : row.homeLeave
+            ? BookingStatus.HOME_LEAVE
+            : getInitialBookingStatus(row.startedAt!, row.endedAt!);
         const booking = await tx.booking.create({
           data: {
             residentId,
@@ -1746,7 +1765,7 @@ async function importBookings(
             startedAt: row.startedAt!,
             endedAt: row.endedAt!,
             status: initialStatus,
-            ...(initialStatus === BookingStatus.IN_HOUSE || initialStatus === BookingStatus.CHECKED_OUT
+            ...(initialStatus === BookingStatus.IN_HOUSE || initialStatus === BookingStatus.HOME_LEAVE || initialStatus === BookingStatus.CHECKED_OUT
               ? { checkedInAt: row.startedAt! }
               : {}),
             ...(initialStatus === BookingStatus.CHECKED_OUT ? { checkedOutAt: row.endedAt! } : {}),
@@ -1756,6 +1775,22 @@ async function importBookings(
         });
         await refreshBedStatus(tx, bed.id);
         await createBookingEvent(tx, { bookingId: booking.id, actorUserId: req.userId!, action: "booking_created", description: `Booking imported from Excel with status ${initialStatus}.`, metadata: { residentId, bedId: bed.id, startedAt: row.startedAt!.toISOString(), endedAt: row.endedAt!.toISOString(), status: initialStatus } });
+        if (row.homeLeave) {
+          const homeLeave = await tx.homeLeave.create({
+            data: {
+              bookingId: booking.id,
+              startedAt: row.leaveStartedAt!,
+              status: HomeLeaveStatus.ACTIVE,
+            },
+          });
+          await createBookingEvent(tx, {
+            bookingId: booking.id,
+            actorUserId: req.userId!,
+            action: "home_leave_started",
+            description: "Home leave automatically created from Excel import.",
+            metadata: { homeLeaveId: homeLeave.id, startedAt: row.leaveStartedAt!.toISOString() },
+          });
+        }
         imported.push(booking);
       }
       return imported;
@@ -2076,7 +2111,9 @@ export async function startHomeLeave(
       return;
     }
 
-    const activateNow = startedAt <= new Date();
+    const today = new Date().toISOString().slice(0, 10);
+    const isUpcoming = startedAt.toISOString().slice(0, 10) > today;
+    const activateNow = !isUpcoming;
 
     const result = await prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findFirst({
@@ -2102,13 +2139,13 @@ export async function startHomeLeave(
       const existingLeave = await tx.homeLeave.findFirst({
         where: {
           bookingId: booking.id,
-          status: HomeLeaveStatus.ACTIVE,
+          status: { in: [HomeLeaveStatus.UPCOMING, HomeLeaveStatus.ACTIVE] },
         },
       });
 
       if (existingLeave) {
         throw Object.assign(
-          new Error("This booking already has an active home leave."),
+          new Error("This booking already has an active or upcoming home leave."),
           { statusCode: 409 }
         );
       }
@@ -2140,7 +2177,7 @@ export async function startHomeLeave(
             typeof req.body.reason === "string"
               ? req.body.reason.trim() || null
               : null,
-          status: HomeLeaveStatus.ACTIVE,
+          status: isUpcoming ? HomeLeaveStatus.UPCOMING : HomeLeaveStatus.ACTIVE,
         },
       });
 
@@ -2466,6 +2503,149 @@ export async function listHomeLeaves(
   } catch (error) {
     console.error("List home leaves error:", error);
     sendError(res, 500, "Failed to retrieve home leaves.");
+  }
+}
+
+export async function deleteHomeLeave(
+  req: AuthRequest,
+  res: Response,
+): Promise<void> {
+  const actor = await getActorOrRespond(req, res);
+  if (!actor) return;
+
+  try {
+    const homeLeave = await prisma.$transaction(async (tx) => {
+      const existing = await tx.homeLeave.findFirst({
+        where: {
+          id: req.params.id as string,
+          booking: getSiteBookingFilter(actor),
+        },
+        include: {
+          booking: {
+            select: {
+              id: true,
+              bookingNumber: true,
+              status: true,
+              bedId: true,
+              resident: { select: { fullName: true } },
+            },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw Object.assign(new Error("Home leave not found."), { statusCode: 404 });
+      }
+
+      await tx.homeLeave.delete({ where: { id: existing.id } });
+      if (existing.status === HomeLeaveStatus.ACTIVE && existing.booking.status === BookingStatus.HOME_LEAVE) {
+        await tx.booking.update({
+          where: { id: existing.booking.id },
+          data: { status: BookingStatus.IN_HOUSE },
+        });
+        await refreshBedStatus(tx, existing.booking.bedId);
+      }
+
+      return existing;
+    });
+
+    await auditActor(req, actor, {
+      action: "delete",
+      resource: "home_leave",
+      resourceId: homeLeave.id,
+      description: `Home leave for booking ${homeLeave.booking.bookingNumber} permanently deleted.`,
+      before: homeLeave,
+    });
+    await notifyActor(req, {
+      title: "Home leave deleted",
+      message: `Home leave for ${homeLeave.booking.resident.fullName} was permanently deleted.`,
+      type: "WARNING",
+    });
+
+    res.status(200).json({ message: "Home leave deleted successfully." });
+  } catch (error) {
+    const statusCode = typeof error === "object" && error !== null && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 0;
+    if (statusCode) {
+      sendError(res, statusCode, (error as Error).message);
+      return;
+    }
+    console.error("Delete home leave error:", error);
+    sendError(res, 500, "Failed to delete home leave.");
+  }
+}
+
+export async function bulkDeleteHomeLeaves(
+  req: AuthRequest,
+  res: Response,
+): Promise<void> {
+  const actor = await getActorOrRespond(req, res);
+  if (!actor) return;
+
+  try {
+    const rawIds = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const ids = [...new Set<string>(rawIds.filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0))];
+    if (!ids.length) {
+      sendError(res, 400, "Select at least one home leave to delete.");
+      return;
+    }
+    if (ids.length > MAX_PAGE_SIZE) {
+      sendError(res, 400, `A maximum of ${MAX_PAGE_SIZE} home leaves can be deleted at once.`);
+      return;
+    }
+
+    const homeLeaves = await prisma.$transaction(async (tx) => {
+      const existing = await tx.homeLeave.findMany({
+        where: { id: { in: ids }, booking: getSiteBookingFilter(actor) },
+        include: {
+          booking: {
+            select: {
+              id: true,
+              bookingNumber: true,
+              status: true,
+              bedId: true,
+              resident: { select: { fullName: true } },
+            },
+          },
+        },
+      });
+      if (existing.length !== ids.length) {
+        throw Object.assign(new Error("One or more home leaves were not found."), { statusCode: 404 });
+      }
+
+      await tx.homeLeave.deleteMany({ where: { id: { in: ids } } });
+      const affectedBookings = new Map<string, string>();
+      for (const leave of existing) {
+        if (leave.status === HomeLeaveStatus.ACTIVE && leave.booking.status === BookingStatus.HOME_LEAVE) {
+          affectedBookings.set(leave.booking.id, leave.booking.bedId);
+        }
+      }
+      for (const [bookingId, bedId] of affectedBookings) {
+        await tx.booking.update({ where: { id: bookingId }, data: { status: BookingStatus.IN_HOUSE } });
+        await refreshBedStatus(tx, bedId);
+      }
+      return existing;
+    });
+
+    await auditActor(req, actor, {
+      action: "delete",
+      resource: "home_leave",
+      description: `${homeLeaves.length} home leaves permanently deleted.`,
+      before: homeLeaves,
+    });
+    await notifyActor(req, {
+      title: "Home leaves deleted",
+      message: `${homeLeaves.length} home leaves were permanently deleted.`,
+      type: "WARNING",
+    });
+    res.status(200).json({ message: `${homeLeaves.length} home leaves deleted successfully.`, deleted: homeLeaves.length });
+  } catch (error) {
+    const statusCode = typeof error === "object" && error !== null && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : 0;
+    if (statusCode) {
+      sendError(res, statusCode, (error as Error).message);
+      return;
+    }
+    console.error("Bulk delete home leaves error:", error);
+    sendError(res, 500, "Failed to delete home leaves.");
   }
 }
 
@@ -2924,6 +3104,13 @@ export async function checkOutBooking(
           status: HomeLeaveStatus.RETURNED,
           returnedAt: new Date(),
         },
+      });
+      await tx.homeLeave.updateMany({
+        where: {
+          bookingId: existing.id,
+          status: HomeLeaveStatus.UPCOMING,
+        },
+        data: { status: HomeLeaveStatus.CANCELLED },
       });
 
       await refreshBedStatus(tx, existing.bedId);

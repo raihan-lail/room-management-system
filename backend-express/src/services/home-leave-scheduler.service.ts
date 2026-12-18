@@ -7,9 +7,8 @@ const PROCESS_INTERVAL_MS = 60_000;
 export async function processScheduledHomeLeaves(now = new Date()): Promise<void> {
   const dueLeaves = await prisma.homeLeave.findMany({
     where: {
-      status: HomeLeaveStatus.ACTIVE,
+      status: HomeLeaveStatus.UPCOMING,
       startedAt: { lte: now },
-      booking: { status: BookingStatus.IN_HOUSE },
     },
     select: {
       id: true,
@@ -22,11 +21,21 @@ export async function processScheduledHomeLeaves(now = new Date()): Promise<void
   for (const leave of dueLeaves) {
     try {
       await prisma.$transaction(async (tx) => {
-        const updated = await tx.booking.updateMany({
+        const leaveUpdated = await tx.homeLeave.updateMany({
+          where: {
+            id: leave.id,
+            status: HomeLeaveStatus.UPCOMING,
+            startedAt: { lte: now },
+          },
+          data: { status: HomeLeaveStatus.ACTIVE },
+        });
+        if (leaveUpdated.count !== 1) return;
+
+        const bookingUpdated = await tx.booking.updateMany({
           where: { id: leave.bookingId, status: BookingStatus.IN_HOUSE },
           data: { status: BookingStatus.HOME_LEAVE },
         });
-        if (updated.count !== 1) return;
+        if (bookingUpdated.count !== 1) return;
 
         await refreshBedStatus(tx, leave.booking.bedId);
         await createBookingEvent(tx, {

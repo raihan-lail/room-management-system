@@ -4,25 +4,32 @@ import apiRequest from "../../api/client";
 import ExportModal from "../../components/modals/ExportModal";
 import FlexibleButton from "../../components/FlexibleButtons";
 import PageSizeSelect from "../../components/PageSizeSelect";
+import TableRowActions from "../../components/TableRowActions";
+import ConfirmModal from "../../components/modals/ConfirmModal";
+import useAuth from "../../contexts/useAuth";
 
 const PAGE_SIZE = 10;
 
 const STATUS_OPTIONS = [
   { value: "", label: "All" },
+  { value: "UPCOMING", label: "Upcoming" },
   { value: "ACTIVE", label: "Active" },
   { value: "RETURNED", label: "Returned" },
+  { value: "CANCELLED", label: "Cancelled" },
 ];
 
 const formatDate = (value) =>
   value ? String(value).slice(0, 10) : "-";
 
 const formatStatus = (status) =>
-  status === "ACTIVE" ? "Active" : status === "RETURNED" ? "Returned" : "-";
+  status === "UPCOMING" ? "Upcoming" : status === "ACTIVE" ? "Active" : status === "RETURNED" ? "Returned" : status === "CANCELLED" ? "Cancelled" : "-";
 
 const statusClass = (status) =>
-  status === "ACTIVE" ? "in_house" : "checked_out";
+  status === "UPCOMING" ? "booked" : status === "ACTIVE" ? "in_house" : "checked_out";
 
 export default function HomeLeave() {
+  const { hasPermission } = useAuth();
+  const canDeleteHomeLeaves = hasPermission("home.leaves");
   const [homeLeaves, setHomeLeaves] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(false);
@@ -34,6 +41,11 @@ export default function HomeLeave() {
   const [startedAtFrom, setStartedAtFrom] = useState("");
   const [startedAtTo, setStartedAtTo] = useState("");
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [selectedHomeLeaveIds, setSelectedHomeLeaveIds] = useState([]);
+  const [deletingHomeLeave, setDeletingHomeLeave] = useState(null);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
 
   const [sortConfig, setSortConfig] = useState({
     key: null,
@@ -63,12 +75,14 @@ export default function HomeLeave() {
       );
 
       setHomeLeaves(Array.isArray(response?.data) ? response.data : []);
+      setSelectedHomeLeaveIds([]);
       setPagination({ total, totalPages });
 
       if (currentPage > totalPages) setCurrentPage(totalPages);
     } catch (err) {
       setError(err.message || "Failed to load home leaves.");
       setHomeLeaves([]);
+      setSelectedHomeLeaveIds([]);
       setPagination({ total: 0, totalPages: 1 });
     } finally {
       setIsLoading(false);
@@ -82,6 +96,38 @@ export default function HomeLeave() {
 
     return () => window.clearTimeout(timer);
   }, [loadHomeLeaves]);
+
+  const selectedHomeLeaveIdSet = useMemo(() => new Set(selectedHomeLeaveIds), [selectedHomeLeaveIds]);
+
+  const toggleHomeLeaveSelection = (id) => {
+    setSelectedHomeLeaveIds((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]);
+  };
+
+  const toggleAllVisibleHomeLeaves = () => {
+    if (allVisibleSelected) {
+      setSelectedHomeLeaveIds((previous) => previous.filter((id) => !sortedHomeLeaves.some((leave) => leave.id === id)));
+      return;
+    }
+    setSelectedHomeLeaveIds((previous) => [...new Set([...previous, ...sortedHomeLeaves.map((leave) => leave.id)])]);
+  };
+
+  const deleteHomeLeave = async (ids, isBulk = false) => {
+    setActionError("");
+    try {
+      await apiRequest(isBulk ? "/api/booking/home-leaves" : `/api/booking/home-leaves/${ids[0]}`, {
+        method: "DELETE",
+        ...(isBulk ? { body: JSON.stringify({ ids }) } : {}),
+      });
+      setDeletingHomeLeave(null);
+      setIsBulkDeleteOpen(false);
+      setSelectedHomeLeaveIds([]);
+      setActionSuccess(`${ids.length} home leave${ids.length === 1 ? "" : "s"} deleted.`);
+      await loadHomeLeaves();
+    } catch (err) {
+      setActionError(err.message || "Failed to delete home leaves.");
+    } finally {
+    }
+  };
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({
@@ -169,6 +215,9 @@ export default function HomeLeave() {
     });
   }, [homeLeaves, sortConfig]);
 
+  const allVisibleSelected = sortedHomeLeaves.length > 0 && sortedHomeLeaves.every((leave) => selectedHomeLeaveIdSet.has(leave.id));
+  const someVisibleSelected = !allVisibleSelected && sortedHomeLeaves.some((leave) => selectedHomeLeaveIdSet.has(leave.id));
+
   const safePage = Math.min(currentPage, pagination.totalPages);
 
   const startRow =
@@ -204,6 +253,12 @@ export default function HomeLeave() {
           </label>
 
           <div className="bookings-toolbar__actions">
+            {canDeleteHomeLeaves && selectedHomeLeaveIds.length > 0 && (
+              <FlexibleButton className="btn btn-danger" onClick={() => setIsBulkDeleteOpen(true)}>
+                <i className="bi bi-trash" aria-hidden="true" />
+                Delete Selected ({selectedHomeLeaveIds.length})
+              </FlexibleButton>
+            )}
             <label className="calendar-date-filter">
               <span>Leave From</span>
               <input
@@ -249,10 +304,13 @@ export default function HomeLeave() {
 
         {/* TABLE CARD */}
         <section className="table-card content">
+          {actionSuccess && <div className="frontdesk-overdue-alert" role="status">{actionSuccess}</div>}
+          {actionError && <div className="frontdesk-overdue-alert" role="alert">{actionError}</div>}
           <div className="office-table-wrapper">
             <table className="office-table">
               <thead>
                 <tr>
+                  {canDeleteHomeLeaves && <th className="table-col-check"><input type="checkbox" className="table-checkbox" aria-label="Select all home leaves on this page" checked={allVisibleSelected} disabled={isLoading || sortedHomeLeaves.length === 0} onChange={toggleAllVisibleHomeLeaves} ref={(element) => { if (element) element.indeterminate = someVisibleSelected; }} /></th>}
                   <th className="table-col-no">No</th>
                   <th>
                     <button
@@ -324,31 +382,33 @@ export default function HomeLeave() {
                       <i className="bi bi-sort-alpha-down" aria-hidden="true" />
                     </button>
                   </th>
+                  {canDeleteHomeLeaves && <th>Action</th>}
                 </tr>
               </thead>
 
               <tbody>
                 {error ? (
                   <tr>
-                    <td colSpan="8" className="muted">
+                    <td colSpan={canDeleteHomeLeaves ? 10 : 8} className="muted">
                       {error}
                     </td>
                   </tr>
                 ) : isLoading ? (
                   <tr>
-                    <td colSpan="8" className="muted">
+                    <td colSpan={canDeleteHomeLeaves ? 10 : 8} className="muted">
                       Loading home leaves...
                     </td>
                   </tr>
                 ) : sortedHomeLeaves.length === 0 ? (
                   <tr>
-                    <td colSpan="8" className="muted">
+                    <td colSpan={canDeleteHomeLeaves ? 10 : 8} className="muted">
                       No home leaves found.
                     </td>
                   </tr>
                 ) : (
                   sortedHomeLeaves.map((homeLeave, index) => (
                     <tr key={homeLeave.id}>
+                      {canDeleteHomeLeaves && <td className="table-col-check"><input type="checkbox" className="table-checkbox" aria-label={`Select home leave for ${homeLeave.booking?.resident?.fullName || homeLeave.booking?.bookingNumber || "resident"}`} checked={selectedHomeLeaveIdSet.has(homeLeave.id)} onChange={() => toggleHomeLeaveSelection(homeLeave.id)} /></td>}
                       <td className="table-col-no">
                         {(safePage - 1) * pageSize + index + 1}
                       </td>
@@ -358,7 +418,6 @@ export default function HomeLeave() {
                           {homeLeave.booking?.bookingNumber || "-"}
                         </strong>
                       </td>
-
                       <td>{homeLeave.booking?.resident?.fullName || "-"}</td>
 
                       <td>{homeLeave.booking?.bed?.room?.name || "-"}</td>
@@ -376,6 +435,7 @@ export default function HomeLeave() {
                           {formatStatus(homeLeave.status)}
                         </span>
                       </td>
+                      {canDeleteHomeLeaves && <td><TableRowActions label="home leave" rowLabel={homeLeave.booking?.resident?.fullName} onDelete={() => setDeletingHomeLeave(homeLeave)} permission="home.leaves" /></td>}
                     </tr>
                   ))
                 )}
@@ -429,6 +489,8 @@ export default function HomeLeave() {
           </div>
         </section>
       </div>
+      {deletingHomeLeave && <ConfirmModal title="Delete home leave" message={`Permanently delete the home leave for ${deletingHomeLeave.booking?.resident?.fullName || "this resident"}? This cannot be undone.`} confirmLabel="Delete" danger onClose={() => setDeletingHomeLeave(null)} onConfirm={() => deleteHomeLeave([deletingHomeLeave.id])} />}
+      {isBulkDeleteOpen && <ConfirmModal title="Delete selected home leaves" message={`Permanently delete ${selectedHomeLeaveIds.length} selected home leaves? This cannot be undone.`} confirmLabel="Delete" danger onClose={() => setIsBulkDeleteOpen(false)} onConfirm={() => deleteHomeLeave(selectedHomeLeaveIds, true)} />}
       {isExportModalOpen && (
         <ExportModal
           title="Export Home Leaves"
