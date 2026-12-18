@@ -11,6 +11,7 @@ import ExportModal from "../../components/modals/ExportModal";
 import { buildRoomSchema } from "../../components/modals/addFormSchemas";
 import FlexibleButton from "../../components/FlexibleButtons";
 import PageSizeSelect from "../../components/PageSizeSelect";
+import useAuth from "../../contexts/useAuth";
 import { COUNTRIES } from "../../data/countries";
 
 
@@ -72,6 +73,7 @@ function mapRoomToForm(room) {
     description: room.description ?? "",
     row: room.row ?? "",
     isBookable: room.isBookable === false ? "No" : "Yes",
+    numberOfBeds: getRoomBedCount(room),
   };
 }
 
@@ -96,7 +98,7 @@ function getRoomBedCount(room) {
 }
 
 export default function RoomManagement() {
-  
+  const { hasPermission } = useAuth();
 
   const [roomList, setRoomList] = useState([]);
   const [locations, setLocations] = useState([]);
@@ -138,6 +140,8 @@ export default function RoomManagement() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
   const [deletingRow, setDeletingRow] = useState(null);
+  const [selectedRoomIds, setSelectedRoomIds] = useState([]);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [expandedRooms, setExpandedRooms] = useState([]);
   const [selectedBed, setSelectedBed] = useState(null);
   const [bedBooking, setBedBooking] = useState(null);
@@ -156,6 +160,7 @@ export default function RoomManagement() {
   const loadRooms = useCallback(async () => {
     setLoading(true);
     setError("");
+    setSelectedRoomIds([]);
 
     try {
       const params = new URLSearchParams({
@@ -266,13 +271,8 @@ export default function RoomManagement() {
     return () => window.clearTimeout(timer);
   }, [loadLocations]);
 
-  const addRoomSchema = useMemo(
-    () => buildRoomSchema(locations, { includeBeds: true }),
-    [locations]
-  );
-
-  const editRoomSchema = useMemo(
-    () => buildRoomSchema(locations, { includeBeds: false }),
+  const roomSchema = useMemo(
+    () => buildRoomSchema(locations),
     [locations]
   );
 
@@ -387,6 +387,7 @@ export default function RoomManagement() {
         description: values.description ?? null,
         row: values.row ?? null,
         isBookable: values.isBookable === "Yes",
+        numberOfBeds: Number(values.numberOfBeds),
       };
 
       await apiRequest(`/api/rooms/${editingRow.id}`, {
@@ -429,6 +430,45 @@ export default function RoomManagement() {
     }
   };
 
+  const handleBulkDeleteRooms = async () => {
+    if (!selectedRoomIds.length) return;
+
+    const roomIds = [...selectedRoomIds];
+    setSaving(true);
+    setError("");
+
+    try {
+      const results = await Promise.allSettled(
+        roomIds.map((id) =>
+          apiRequest(`/api/rooms/${id}`, { method: "DELETE" }),
+        ),
+      );
+      const deletedCount = results.filter(
+        (result) => result.status === "fulfilled",
+      ).length;
+      const failedCount = results.length - deletedCount;
+      const firstFailure = results.find((result) => result.status === "rejected");
+
+      setIsBulkDeleteOpen(false);
+      setSelectedRoomIds([]);
+
+      if (deletedCount === roomList.length && currentPage > 1) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        await loadRooms();
+      }
+      if (failedCount) {
+        setError(
+          `${deletedCount} room${deletedCount === 1 ? "" : "s"} deleted; ${failedCount} could not be deleted. ${firstFailure?.reason?.message || "Resolve their booking records or allocations and retry."}`,
+        );
+      }
+    } catch (err) {
+      setError(err.message || "Failed to delete selected rooms.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleRoomsImported = useCallback(async () => {
     setCurrentPage(1);
     setBedPage(1);
@@ -449,6 +489,7 @@ export default function RoomManagement() {
 
   const handleSearchChange = (value) => {
     setSearch(value);
+    setSelectedRoomIds([]);
     setCurrentPage(1);
     setBedPage(1);
   };
@@ -465,6 +506,7 @@ export default function RoomManagement() {
 
   const handleLocationFilterChange = (value) => {
     setFilterLocationId(value);
+    setSelectedRoomIds([]);
 
     // Drop a floor filter that no longer belongs to the selected location.
     if (value) {
@@ -484,12 +526,14 @@ export default function RoomManagement() {
 
   const handleFloorFilterChange = (value) => {
     setFilterFloorId(value);
+    setSelectedRoomIds([]);
     setCurrentPage(1);
     setBedPage(1);
   };
 
   const handleViewModeChange = (mode) => {
     setViewMode(mode);
+    setSelectedRoomIds([]);
 
     if (mode === "bed") {
       setBedPage(1);
@@ -542,6 +586,37 @@ export default function RoomManagement() {
       return sortConfig.direction === "asc" ? result : -result;
     });
   }, [roomList, sortConfig]);
+
+  const selectedRoomIdSet = useMemo(
+    () => new Set(selectedRoomIds),
+    [selectedRoomIds],
+  );
+  const allVisibleRoomsSelected =
+    sortedRooms.length > 0 &&
+    sortedRooms.every((room) => selectedRoomIdSet.has(room.id));
+  const someVisibleRoomsSelected =
+    !allVisibleRoomsSelected &&
+    sortedRooms.some((room) => selectedRoomIdSet.has(room.id));
+
+  const toggleRoomSelection = (id) => {
+    setSelectedRoomIds((previous) =>
+      previous.includes(id)
+        ? previous.filter((selectedId) => selectedId !== id)
+        : [...previous, id],
+    );
+  };
+
+  const toggleAllVisibleRooms = () => {
+    if (allVisibleRoomsSelected) {
+      setSelectedRoomIds((previous) =>
+        previous.filter((id) => !sortedRooms.some((room) => room.id === id)),
+      );
+      return;
+    }
+    setSelectedRoomIds((previous) => [
+      ...new Set([...previous, ...sortedRooms.map((room) => room.id)]),
+    ]);
+  };
 
   // Sorting applies to the current server-returned bed page.
   const sortedBeds = useMemo(() => {
@@ -774,6 +849,18 @@ export default function RoomManagement() {
               ))}
             </div>
 
+            {viewMode === "room" && selectedRoomIds.length > 0 && (
+              <FlexibleButton
+                permission="rooms.manage"
+                className="btn btn-danger"
+                onClick={() => setIsBulkDeleteOpen(true)}
+                disabled={saving || loading}
+              >
+                <i className="bi bi-trash" aria-hidden="true" />
+                Delete Selected ({selectedRoomIds.length})
+              </FlexibleButton>
+            )}
+
             <FlexibleButton
               permission="rooms.manage"
               className="btn btn-primary"
@@ -820,6 +907,21 @@ export default function RoomManagement() {
               <table className="office-table office-table--expandable">
               <thead>
                 <tr>
+                  {hasPermission("rooms.manage") && (
+                    <th className="table-col-check">
+                      <input
+                        type="checkbox"
+                        className="table-checkbox"
+                        aria-label="Select all rooms on this page"
+                        checked={allVisibleRoomsSelected}
+                        disabled={loading || sortedRooms.length === 0 || saving}
+                        onChange={toggleAllVisibleRooms}
+                        ref={(element) => {
+                          if (element) element.indeterminate = someVisibleRoomsSelected;
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="table-col-no">No</th>
                   <th>
                     <button
@@ -853,13 +955,13 @@ export default function RoomManagement() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="muted">
+                    <td colSpan={hasPermission("rooms.manage") ? 10 : 9} className="muted">
                       Loading rooms...
                     </td>
                   </tr>
                 ) : sortedRooms.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="muted">
+                    <td colSpan={hasPermission("rooms.manage") ? 10 : 9} className="muted">
                       No rooms found.
                     </td>
                   </tr>
@@ -872,6 +974,18 @@ export default function RoomManagement() {
                     return (
                       <Fragment key={room.id}>
                         <tr className={isExpanded ? "is-expanded" : ""}>
+                          {hasPermission("rooms.manage") && (
+                            <td className="table-col-check">
+                              <input
+                                type="checkbox"
+                                className="table-checkbox"
+                                aria-label={`Select room ${room.name || ""}`}
+                                checked={selectedRoomIdSet.has(room.id)}
+                                disabled={saving || loading}
+                                onChange={() => toggleRoomSelection(room.id)}
+                              />
+                            </td>
+                          )}
                           <td className="table-col-no">
                             {startRow + index}
                           </td>
@@ -923,7 +1037,7 @@ export default function RoomManagement() {
 
                         {isExpanded && bedCount > 0 && (
                           <tr className="location-floors-row">
-                            <td colSpan={9} className="location-floors-container">
+                            <td colSpan={hasPermission("rooms.manage") ? 10 : 9} className="location-floors-container">
                               <div className="location-floors-panel">
                                 <p className="location-floors-panel__title">
                                   Beds — Room {room.name}
@@ -1096,7 +1210,7 @@ export default function RoomManagement() {
                     <div className="detail-grid">
                       {Object.entries({
                         Name: selectedBooking.resident?.fullName,
-                        Email: selectedBooking.resident?.user?.email,
+                        Email: selectedBooking.resident?.email,
                         Phone: selectedBooking.resident?.phone,
                         Gender: selectedBooking.resident?.gender,
                         Nationality: selectedBooking.resident?.nationality,
@@ -1132,6 +1246,7 @@ export default function RoomManagement() {
                 value={pageSize}
                 onChange={(size) => {
                   setPageSize(size);
+                  setSelectedRoomIds([]);
                   setCurrentPage(1);
                   setBedPage(1);
                 }}
@@ -1141,9 +1256,10 @@ export default function RoomManagement() {
                 type="button"
                 className="btn btn-neutral"
                 disabled={loading || activePage <= 1}
-                onClick={() =>
-                  setActivePage((page) => Math.max(1, page - 1))
-                }
+                onClick={() => {
+                  setSelectedRoomIds([]);
+                  setActivePage((page) => Math.max(1, page - 1));
+                }}
               >
                 <i className="bi bi-chevron-left" aria-hidden="true" />
                 Prev
@@ -1159,11 +1275,12 @@ export default function RoomManagement() {
                 disabled={
                   loading || activePage >= activePagination.totalPages
                 }
-                onClick={() =>
+                onClick={() => {
+                  setSelectedRoomIds([]);
                   setActivePage((page) =>
                     Math.min(activePagination.totalPages, page + 1)
-                  )
-                }
+                  );
+                }}
               >
                 Next
                 <i className="bi bi-chevron-right" aria-hidden="true" />
@@ -1175,7 +1292,7 @@ export default function RoomManagement() {
 
       {isAddModalOpen && (
         <AddModal
-          schema={addRoomSchema}
+          schema={roomSchema}
           onClose={() => setIsAddModalOpen(false)}
           onSubmit={handleAddRoom}
         />
@@ -1210,7 +1327,7 @@ export default function RoomManagement() {
 
       {editingRow && (
         <AddModal
-          schema={editRoomSchema}
+          schema={roomSchema}
           mode="edit"
           initialValues={editingRow}
           onClose={() => setEditingRow(null)}
@@ -1221,11 +1338,22 @@ export default function RoomManagement() {
       {deletingRow && (
         <ConfirmModal
           title="Delete Room"
-          message={`Delete room ${deletingRow.name || ""}? Rooms with beds cannot be deleted until their beds are removed.`}
+          message={`Delete room ${deletingRow.name || ""} and its beds and map objects? Rooms with booking records or allocations cannot be deleted.`}
           confirmLabel={saving ? "Deleting..." : "Delete"}
           danger
           onClose={() => !saving && setDeletingRow(null)}
           onConfirm={handleDeleteRoom}
+        />
+      )}
+
+      {isBulkDeleteOpen && (
+        <ConfirmModal
+          title="Delete selected rooms"
+          message={`Delete ${selectedRoomIds.length} selected rooms and their beds and map objects? Rooms with booking records or allocations will not be deleted.`}
+          confirmLabel={saving ? "Deleting..." : "Delete Rooms"}
+          danger
+          onClose={() => !saving && setIsBulkDeleteOpen(false)}
+          onConfirm={handleBulkDeleteRooms}
         />
       )}
     </MainLayout>

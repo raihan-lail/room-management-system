@@ -67,17 +67,13 @@ function buildResidentSchema({ isEdit, siteOptions }) {
         placeholder: "Full name",
         required: true,
       },
-      ...(isEdit
-        ? []
-        : [
-            {
-              name: "email",
-              label: "Email",
-              type: "email",
-              placeholder: "Email address",
-              required: true,
-            },
-          ]),
+      {
+        name: "email",
+        label: "Email",
+        type: "email",
+        placeholder: "Email address",
+        required: false,
+      },
       {
         name: "siteId",
         label: "Site",
@@ -152,6 +148,7 @@ function buildResidentSchema({ isEdit, siteOptions }) {
 function toResidentFormValues(resident) {
   return {
     fullName: resident.fullName ?? "",
+    email: resident.email ?? "",
     siteId: resident.siteId ?? "",
     nationality: resident.nationality ?? "",
     mealType: resident.mealType ?? "",
@@ -347,6 +344,7 @@ export default function GuestManagement() {
         method: "PATCH",
         body: JSON.stringify({
           fullName: values.fullName,
+          email: values.email,
           siteId: values.siteId,
           nationality: values.nationality,
           mealType: values.mealType,
@@ -686,7 +684,7 @@ export default function GuestManagement() {
 
                       <td>{resident.fullName || "-"}</td>
 
-                      <td>{resident.user?.email || "-"}</td>
+                      <td>{resident.email || "-"}</td>
 
                       <td>{resident.phone || "-"}</td>
 
@@ -793,8 +791,8 @@ export default function GuestManagement() {
           title="Bulk Import Residents"
           templatePath="/excel/resident_import_template.xlsx"
           templateHint="Download the template, add your residents, then upload the completed .xlsx file."
-          requiredFields={["fullName", "email", "password", "gender", "siteName"]}
-          optionalFields={["mealType", "phone", "nationality", "company", "department", "title"]}
+          requiredFields={["fullName", "gender", "siteName"]}
+          optionalFields={["email", "phone", "mealType", "nationality", "company", "department", "title"]}
           endpoint="/api/resident/import"
           entityLabel="Residents"
           successMessage={(result) =>

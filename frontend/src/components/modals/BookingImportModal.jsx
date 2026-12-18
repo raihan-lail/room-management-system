@@ -6,18 +6,18 @@ const IMPORT_OPTIONS = {
     title: "Import bookings for existing residents",
     templatePath: "/excel/booking_import_template.xlsx",
     templateTitle: "Existing resident template",
-    templateHint: "Use an active resident’s email. Status defaults to CONFIRMED when left blank.",
+    templateHint: "Use the resident’s email to match an existing resident. Status defaults to CONFIRMED when left blank. HomeLeave? = YES uses ended_at as the leave start date and sets the booking end to 1 year after started_at (blank = NO).",
     requiredFields: ["email", "locationName", "floorName", "roomName", "bedName", "started_at", "ended_at"],
-    optionalFields: ["notes"],
+    optionalFields: ["notes", "HomeLeave?"],
     endpoint: "/api/booking/import/existing-residents",
   },
   addResidents: {
     title: "Import bookings and add new residents",
     templatePath: "/excel/resident_booking_template.xlsx",
     templateTitle: "Resident and booking template",
-    templateHint: "Rows can match existing residents or create new resident accounts. Status defaults to CONFIRMED when left blank.",
-    requiredFields: ["fullName", "email", "gender", "siteName", "locationName", "floorName", "roomName", "bedName", "started_at", "ended_at"],
-    optionalFields: ["mealType", "phone", "nationality", "company", "department", "title", "password", "notes"],
+    templateHint: "Rows create residents without login accounts. Email is optional. Status defaults to CONFIRMED when left blank. HomeLeave? = YES uses ended_at as the leave start date and sets the booking end to 1 year after started_at (blank = NO).",
+    requiredFields: ["fullName", "siteName", "locationName", "floorName", "roomName", "bedName", "started_at", "ended_at"],
+    optionalFields: ["email", "gender", "mealType", "phone", "nationality", "company", "department", "title", "notes", "HomeLeave?"],
     endpoint: "/api/booking/import",
   },
 };
@@ -59,7 +59,7 @@ export default function BookingImportModal({ onClose, onImported }) {
           </button>
         </div>
         <div className="modal__form">
-          <p className="modal__message">Choose how this import should handle resident accounts.</p>
+          <p className="modal__message">Choose how this import should handle resident records.</p>
           <div className="modal__actions">
             <button type="button" className="btn btn-neutral" onClick={() => setOption("existing")}>
               Existing residents

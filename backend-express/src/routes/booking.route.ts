@@ -2,7 +2,7 @@ import { Router } from "express";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { requirePermission } from "../middleware/permission.middleware.js";
 import { requestBookingArchive, requestBookingCancellation, requestBookingExtension } from "../controllers/booking-approval.controller.js";
-import { bulkDeleteBookings, checkInBooking, checkOutBooking, createBooking, deleteBooking, exportBookingsToExcel, exportDailyCheckInOutToExcel, exportFrontDeskToExcel, exportHomeLeavesToExcel, getBookingById, importBookingsForExistingResidents, importBookingsFromExcel, listBookings, listHomeLeaves, returnFromHomeLeave, sendNearEndReminder, startHomeLeave } from "../controllers/booking.controller";
+import { bulkDeleteBookings, bulkDeleteHomeLeaves, checkInBooking, checkOutBooking, createBooking, deleteBooking, deleteHomeLeave, exportBookingsToExcel, exportDailyCheckInOutToExcel, exportFrontDeskToExcel, exportHomeLeavesToExcel, getBookingById, importBookingsForExistingResidents, importBookingsFromExcel, listBookings, listHomeLeaves, returnFromHomeLeave, sendNearEndReminder, startHomeLeave } from "../controllers/booking.controller";
 import { upload } from "../utils/excel.js";
 
 const bookingRouter = Router();
@@ -17,6 +17,8 @@ bookingRouter.get("/frontdesk/export", requirePermission("bookings.export"), exp
 bookingRouter.get("/daily-activity/export", requirePermission("bookings.export"), exportDailyCheckInOutToExcel);
 bookingRouter.get("/home-leaves/export", requirePermission("home.leaves"), exportHomeLeavesToExcel);
 bookingRouter.get("/home-leaves", requirePermission("home.leaves"), listHomeLeaves);
+bookingRouter.delete("/home-leaves", requirePermission("home.leaves"), bulkDeleteHomeLeaves);
+bookingRouter.delete("/home-leaves/:id", requirePermission("home.leaves"), deleteHomeLeave);
 bookingRouter.get("/:id", requirePermission("bookings.read"), getBookingById );
 bookingRouter.post("/", requirePermission("bookings.create"), createBooking);
 bookingRouter.delete("/", requirePermission("bookings.delete"), bulkDeleteBookings);

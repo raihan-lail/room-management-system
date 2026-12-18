@@ -1,8 +1,6 @@
 import type { Response } from "express";
-import { Prisma, type Gender } from "../generated/prisma/client.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
-import argon2 from "argon2";
-import { randomBytes } from "node:crypto";
 import type { AuthRequest } from "../middleware/auth.middleware.js";
 
 import {
@@ -51,7 +49,7 @@ function getResidentOrderBy(
     case "fullName":
       return [{ fullName: sortOrder }, tieBreaker];
     case "email":
-      return [{ user: { email: sortOrder } }, tieBreaker];
+      return [{ email: sortOrder }, tieBreaker];
     case "phone":
       return [{ phone: sortOrder }, tieBreaker];
     case "gender":
@@ -124,8 +122,6 @@ export async function listResidents(req: AuthRequest, res: Response) {
     const where: Prisma.ResidentWhereInput = {
       ...residentSiteFilter(actor),
       ...(siteId ? { siteId } : {}),
-      // Deactivated residents are hidden, matching the management UI.
-      user: { isActive: true },
       ...(search
         ? {
             OR: [
@@ -136,7 +132,7 @@ export async function listResidents(req: AuthRequest, res: Response) {
               { company: { contains: search, mode: "insensitive" } },
               { department: { contains: search, mode: "insensitive" } },
               { title: { contains: search, mode: "insensitive" } },
-              { user: { email: { contains: search, mode: "insensitive" } } },
+              { email: { contains: search, mode: "insensitive" } },
               ...(genderSearch ? [{ gender: genderSearch }] : []),
             ],
           }
@@ -147,9 +143,6 @@ export async function listResidents(req: AuthRequest, res: Response) {
       prisma.resident.findMany({
         where,
         include: {
-          user: {
-            select: { id: true, email: true, isActive: true },
-          },
           site: {
             select: { id: true, name: true },
           },
@@ -187,9 +180,6 @@ export async function getResident(req: AuthRequest, res: Response) {
         ...residentSiteFilter(actor),
       },
       include: {
-        user: {
-          select: { id: true, email: true, isActive: true },
-        },
         site: {
           select: { id: true, name: true },
         },
@@ -228,8 +218,7 @@ export async function createResident(req: AuthRequest, res: Response) {
     } = req.body;
 
     if (
-      typeof email !== "string" ||
-      !email.trim() ||
+      email != null && typeof email !== "string" ||
       typeof siteId !== "string" ||
       !siteId ||
       typeof fullName !== "string" ||
@@ -237,7 +226,7 @@ export async function createResident(req: AuthRequest, res: Response) {
     ) {
       return res.status(400).json({
         message:
-          "Valid email, siteId, and fullName are required.",
+          "siteId and fullName are required; email must be a valid email when provided.",
       });
     }
 
@@ -275,38 +264,20 @@ export async function createResident(req: AuthRequest, res: Response) {
       return res.status(400).json({ message: "Site not found." });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const existingUser = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-      select: { id: true },
-    });
-
-    if (existingUser) {
-      return res.status(409).json({
-        message: "An account with this email already exists.",
-      });
+    const normalizedEmail = typeof email === "string" && email.trim()
+      ? normalizeEmail(email)
+      : null;
+    if (normalizedEmail && !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ message: "A valid email is required when provided." });
+    }
+    if (normalizedEmail && await prisma.resident.findFirst({ where: { email: normalizedEmail, siteId }, select: { id: true } })) {
+      return res.status(409).json({ message: "A resident with this email already exists at this site." });
     }
 
-    const passwordHash = await argon2.hash(randomBytes(32).toString("hex"), {
-  type: argon2.argon2id,
-});
-
-    // Create both records atomically.
-    const resident = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
+    const resident = await prisma.resident.create({
         data: {
-          email: normalizedEmail,
-          password: passwordHash,
-          isActive: true,
-        },
-        select: { id: true, email: true, },
-      });
-
-      return tx.resident.create({
-        data: {
-          userId: user.id,
           siteId,
+          email: normalizedEmail,
           fullName: fullName.trim(),
           gender,
           phone: optionalString(phone) ?? null,
@@ -318,15 +289,11 @@ export async function createResident(req: AuthRequest, res: Response) {
           title: optionalString(title) ?? null,
         },
         include: {
-          user: {
-            select: { id: true, email: true,  },
-          },
           site: {
             select: { id: true, name: true },
           },
         },
       });
-    });
 
     await notifyActor(req, {
       title: "Resident Created",
@@ -339,26 +306,17 @@ export async function createResident(req: AuthRequest, res: Response) {
       resource: "resident",
       resourceId: resident.id,
       description: `Resident ${resident.fullName} created for site ${site.name}`,
-      after: {
-        ...resident,
-        /*
-        user: {
-          id: resident.user.id,
-          email: resident.user.email,
-        },
-        */
-      },
+      after: resident,
     });
 
-    // Never return or log the plaintext password or password hash.
     return res.status(201).json({
       message: "Resident created successfully.",
       resident,
     });
   } catch (error) {
     return handlePrismaError(error, res, {
-      duplicate: "This email or resident account already exists.",
-      conflict: "Cannot create the resident account.",
+      duplicate: "A resident with this email already exists at this site.",
+      conflict: "Cannot create the resident.",
     });
   }
 }
@@ -376,9 +334,6 @@ export async function updateResident(req: AuthRequest, res: Response) {
         id,
         ...residentSiteFilter(actor),
       },
-      include: {
-        user: { select: { id: true, email: true, isActive: true } },
-      },
     });
 
     if (!before) {
@@ -393,8 +348,20 @@ export async function updateResident(req: AuthRequest, res: Response) {
       department,
       title,
       siteId,
+      email,
     } = req.body;
 
+    if (email !== undefined && email !== null && typeof email !== "string") {
+      return res.status(400).json({ message: "email must be a string or null." });
+    }
+    const normalizedEmail = email === undefined
+      ? undefined
+      : typeof email === "string" && email.trim()
+        ? normalizeEmail(email)
+        : null;
+    if (normalizedEmail && !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ message: "A valid email is required when provided." });
+    }
     if (
       siteId !== undefined &&
       (typeof siteId !== "string" || !siteId.trim())
@@ -403,6 +370,13 @@ export async function updateResident(req: AuthRequest, res: Response) {
     }
 
     const targetSiteId: string = siteId ?? before.siteId;
+
+    if (normalizedEmail && await prisma.resident.findFirst({
+      where: { email: normalizedEmail, siteId: targetSiteId, id: { not: id } },
+      select: { id: true },
+    })) {
+      return res.status(409).json({ message: "A resident with this email already exists at this site." });
+    }
 
     if (
       !isGlobalSuperadmin(actor) &&
@@ -449,6 +423,7 @@ export async function updateResident(req: AuthRequest, res: Response) {
     const after = await prisma.resident.update({
       where: { id },
       data: {
+        ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
         ...(fullName !== undefined ? { fullName: fullName.trim() } : {}),
         ...(siteId !== undefined ? { siteId: targetSiteId } : {}),
         ...(nationality !== undefined
@@ -465,10 +440,7 @@ export async function updateResident(req: AuthRequest, res: Response) {
           ? { title: optionalString(title) ?? null }
           : {}),
       },
-      include: {
-        user: { select: { id: true, email: true, isActive: true } },
-        site: { select: { id: true, name: true } },
-      },
+      include: { site: { select: { id: true, name: true } } },
     });
 
     await notifyActor(req, {
@@ -499,12 +471,11 @@ export async function updateResident(req: AuthRequest, res: Response) {
 
 async function deleteResidentRecords(
   tx: Prisma.TransactionClient,
-  residents: Array<{ id: string; userId: string }>,
+  residents: Array<{ id: string }>,
 ): Promise<void> {
   if (!residents.length) return;
 
   const residentIds = residents.map((resident) => resident.id);
-  const userIds = residents.map((resident) => resident.userId);
   const bookings = await tx.booking.findMany({
     where: { residentId: { in: residentIds } },
     select: { id: true, bedId: true },
@@ -516,9 +487,7 @@ async function deleteResidentRecords(
     await tx.booking.deleteMany({ where: { id: { in: bookingIds } } });
   }
 
-  await tx.notification.deleteMany({ where: { userId: { in: userIds } } });
   await tx.resident.deleteMany({ where: { id: { in: residentIds } } });
-  await tx.user.deleteMany({ where: { id: { in: userIds } } });
 
   const bedIds = [...new Set(bookings.map((booking) => booking.bedId))];
   for (const bedId of bedIds) {
@@ -527,7 +496,7 @@ async function deleteResidentRecords(
 }
 
 // DELETE /api/resident/:id
-// Permanently delete the resident, login account, and dependent records.
+// Permanently delete the resident and dependent records.
 export async function deleteResident(
   req: AuthRequest,
   res: Response,
@@ -544,9 +513,8 @@ export async function deleteResident(
         },
         select: {
           id: true,
-          userId: true,
           fullName: true,
-          user: { select: { email: true } },
+          email: true,
         },
       });
 
@@ -634,7 +602,6 @@ export async function bulkDeleteResidents(
         },
         select: {
           id: true,
-          userId: true,
           fullName: true,
         },
       });
@@ -755,10 +722,7 @@ export async function importResidentsFromExcel(
 
     const requiredHeaders = [
       "fullname",
-      "email",
-      "password",
-      "gender",
-"mealtype",
+      "mealtype",
       "sitename",
       "nationality",
       "company",
@@ -782,9 +746,6 @@ export async function importResidentsFromExcel(
     const errors: ResidentRowError[] = [];
     const parsedRows: Array<ImportResidentRow & { excelRow: number }> = [];
     const seenEmails = new Set<string>();
-    
-
-
 
     for (let index = 0; index < rows.length; index++) {
       const raw = rows[index];
@@ -793,7 +754,6 @@ export async function importResidentsFromExcel(
       const resident: ImportResidentRow = {
         fullName: readString(raw.fullname),
         email: normalizeEmail(readString(raw.email)),
-        password: readString(raw.password),
         phone: readString(raw.phone),
         gender: readString(raw.gender).toUpperCase(),
         mealType: readString(raw.mealtype).toUpperCase(),
@@ -803,26 +763,22 @@ export async function importResidentsFromExcel(
         department: readString(raw.department),
         title: readString(raw.title),
       };
-      const gender = parseGender(raw.gender);
-
-
-
+      const parsedGender = parseGender(raw.gender);
       const rowErrors: string[] = [];
-      
-      if (resident.password.length < 8) {
-  rowErrors.push("Password must be at least 8 characters.");
-}
 
       if (!resident.fullName) rowErrors.push("fullName is required.");
-      if (!resident.email || !isValidEmail(resident.email)) {
-        rowErrors.push("A valid email is required.");
+      if (readString(raw.gender) && !parsedGender) {
+        rowErrors.push("gender must be MALE, FEMALE, or OTHER when provided.");
+      }
+      if (resident.email && !isValidEmail(resident.email)) {
+        rowErrors.push("A valid email is required when provided.");
       }
       if (!resident.siteName) rowErrors.push("siteName is required.");
 
       if (resident.fullName.length > 150) {
         rowErrors.push("fullName cannot exceed 150 characters.");
       }
-      if (resident.email.length > 254) {
+      if (resident.email && resident.email.length > 254) {
         rowErrors.push("email cannot exceed 254 characters.");
       }
       if (resident.phone.length > 50) {
@@ -901,98 +857,39 @@ export async function importResidentsFromExcel(
       });
     }
 
-    // Check emails against existing user accounts.
-    const emails = resolvedRows.map(({ resident }) => resident.email);
-
-    const existingUsers = emails.length
-      ? await prisma.user.findMany({
-          where: { email: { in: emails } },
-          select: { email: true },
-        })
-      : [];
-
-    const existingEmails = new Set(
-      existingUsers.map((user) => normalizeEmail(user.email)),
-    );
-
-    const eligibleRows = resolvedRows.filter(({ resident }) => {
-      if (!existingEmails.has(resident.email)) return true;
-
-      errors.push({
-        row: resident.excelRow,
-        fullName: resident.fullName,
-        message: "This email is already registered.",
-      });
-
-      return false;
-    });
-
     if (errors.length > 0) {
       return res.status(400).json({
-        message: "Resident import validation failed. No accounts were created.",
+        message: "Resident import validation failed. No residents were created.",
         totalRows: rawRows.length,
-        validRows: eligibleRows.length,
+        validRows: resolvedRows.length,
         errorCount: errors.length,
         errors,
       });
     }
 
-    if (eligibleRows.length === 0) {
+    if (resolvedRows.length === 0) {
       return res.status(400).json({
         message: "There are no residents to import.",
       });
     }
 
-    
-  const preparedRows = await Promise.all(
-  eligibleRows.map(async ({ resident, siteId }) => {
-    const passwordHash = await argon2.hash(resident.password, {
-      type: argon2.argon2id,
-    });
-
-    return {
-      resident,
-      siteId,
-      passwordHash,
-    };
-  }),
-);
-
     const createdResidents = await prisma.$transaction(
       async (tx) => {
         const created = [];
 
-        for (const { resident, siteId, passwordHash } of preparedRows) {
-          const createdResident = await tx.user.create({
+        for (const { resident, siteId } of resolvedRows) {
+          const createdResident = await tx.resident.create({
             data: {
-              email: resident.email,
-              password: passwordHash,
-              isActive: true,
-              resident: {
-                create: {
-                  siteId,
-                  fullName: resident.fullName,
-                  phone: resident.phone || null,
-                  gender: resident.gender as Gender,
-                  nationality: resident.nationality ,
-                  company: resident.company ,
-                  mealType: resident.mealType,
-                  department: resident.department ,
-                  title: resident.title ,
-                },
-              },
-            },
-            select: {
-              id: true,
-              email: true,
-              resident: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  siteId: true,
-                  phone: true,
-                },
-              },
+              email: resident.email || null,
+              siteId,
+              fullName: resident.fullName,
+              phone: resident.phone || null,
+              gender: parseGender(resident.gender),
+              nationality: resident.nationality || null,
+              company: resident.company || null,
+              mealType: resident.mealType || null,
+              department: resident.department || null,
+              title: resident.title || null,
             },
           });
 
@@ -1006,14 +903,14 @@ export async function importResidentsFromExcel(
 
     await notifyActor(req, {
       title: "Resident Import Completed",
-      message: `${createdResidents.length} resident accounts were imported successfully.`,
+      message: `${createdResidents.length} residents were imported successfully.`,
       type: "SUCCESS",
     });
 
     await auditActor(req, actor, {
       action: "import",
       resource: "resident",
-      description: `Imported ${createdResidents.length} resident accounts from Excel`,
+      description: `Imported ${createdResidents.length} residents from Excel`,
       after: {
         filename: req.file.originalname,
         importedCount: createdResidents.length,
@@ -1029,7 +926,6 @@ export async function importResidentsFromExcel(
     });
   } catch (error) {
     return handlePrismaError(error, res, {
-      duplicate: "An email address is already registered.",
       conflict: "Unable to import residents because of a database conflict.",
     });
   }
@@ -1116,14 +1012,7 @@ export async function exportResidentsToExcel(
                   mode: "insensitive",
                 },
               },
-              {
-                user: {
-                  email: {
-                    contains: search,
-                    mode: "insensitive",
-                  },
-                },
-              },
+              { email: { contains: search, mode: "insensitive" } },
             ],
           }
         : {}),
@@ -1144,12 +1033,7 @@ export async function exportResidentsToExcel(
         status: true,
         createdAt: true,
         updatedAt: true,
-        user: {
-          select: {
-            email: true,
-            isActive: true,
-          },
-        },
+        email: true,
         site: {
           select: {
             name: true,
@@ -1171,7 +1055,7 @@ export async function exportResidentsToExcel(
     const rows = residents.map((resident) => ({
       residentId: resident.id,
       fullName: resident.fullName,
-      email: resident.user.email,
+      email: resident.email ?? "",
       phone: resident.phone,
       gender: resident.gender,
       nationality: resident.nationality ?? "",
@@ -1182,7 +1066,6 @@ export async function exportResidentsToExcel(
       status: resident.status ?? "",
       siteName: resident.site?.name ?? "",
       siteCode: resident.site?.code ?? "",
-      accountActive: resident.user.isActive ? "YES" : "NO",
       createdAt: resident.createdAt.toISOString(),
       updatedAt: resident.updatedAt.toISOString(),
     }));
@@ -1204,7 +1087,6 @@ export async function exportResidentsToExcel(
       { wch: 16 }, // status
       { wch: 20 }, // siteName
       { wch: 16 }, // siteCode
-      { wch: 16 }, // accountActive
       { wch: 24 }, // createdAt
       { wch: 24 }, // updatedAt
     ];

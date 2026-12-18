@@ -225,10 +225,11 @@ export const addFormSchemas = {
 /*
  * The room form needs live data, so its locations and
  * floors are mapped from the locations endpoint and
- * passed in. Beds can only be set while creating a
- * room, so the field is optional.
+ * passed in. The bed count can be changed on edit:
+ * lowering it removes the newest beds, raising it adds
+ * new beds.
  */
-export function buildRoomSchema(locations = [], { includeBeds = true } = {}) {
+export function buildRoomSchema(locations = []) {
   const locationOptions = locations.map((location) => ({
     value: location.id,
     label: location.name,
@@ -266,19 +267,16 @@ export function buildRoomSchema(locations = [], { includeBeds = true } = {}) {
       },
       { name: "locationId", label: "Location", type: "select", options: locationOptions, required: true },
       { name: "floorId", label: "Floor", type: "select", options: floorOptions, required: true },
-      ...(includeBeds
-        ? [
-            {
-              name: "numberOfBeds",
-              label: "Number of Beds",
-              type: "number",
-              defaultValue: 1,
-              min: 0,
-              step: 1,
-              required: true,
-            },
-          ]
-        : []),
+      {
+        name: "numberOfBeds",
+        label: "Number of Beds",
+        type: "number",
+        defaultValue: 1,
+        min: 0,
+        max: 100,
+        step: 1,
+        required: true,
+      },
       { name: "description", label: "Description", type: "text", placeholder: "e.g. room" },
       { name: "row", label: "Row", type: "text", placeholder: "e.g. A" },
       { name: "isBookable", label: "Bookable", type: "select", options: YES_NO, defaultValue: "Yes" },

@@ -2636,8 +2636,8 @@ export type RoomAllocationScalarFieldEnum = (typeof RoomAllocationScalarFieldEnu
 
 export const ResidentScalarFieldEnum = {
   id: 'id',
-  userId: 'userId',
   siteId: 'siteId',
+  email: 'email',
   fullName: 'fullName',
   phone: 'phone',
   gender: 'gender',

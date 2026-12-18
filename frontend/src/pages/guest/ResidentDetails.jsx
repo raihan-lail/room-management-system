@@ -182,7 +182,7 @@ export default function ResidentDetails() {
 
   const details = resident
     ? [
-        { label: "Email", value: resident.user?.email },
+        { label: "Email", value: resident.email },
         { label: "Phone", value: resident.phone },
         {
           label: "Gender",
@@ -278,10 +278,6 @@ export default function ResidentDetails() {
                   <dd>{resident.site?.name || "-"}</dd>
                 </div>
 
-                <div className="resident-profile__item">
-                  <dt>Account Status</dt>
-                  <dd>{resident.user?.isActive ? "Active" : "Inactive"}</dd>
-                </div>
               </dl>
             </section>
 

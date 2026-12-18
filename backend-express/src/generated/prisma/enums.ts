@@ -42,6 +42,7 @@ export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus]
 
 
 export const HomeLeaveStatus = {
+  UPCOMING: 'UPCOMING',
   ACTIVE: 'ACTIVE',
   RETURNED: 'RETURNED',
   CANCELLED: 'CANCELLED'

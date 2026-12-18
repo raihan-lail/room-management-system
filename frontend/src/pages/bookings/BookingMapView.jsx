@@ -26,6 +26,7 @@ const OBJECT_TYPES = [
   "ELEVATOR",
   "LABEL",
 ];
+const DRAW_SHAPES = ["RECTANGLE", "SQUARE", "CIRCLE", "ELLIPSE", "TRIANGLE", "POLYGON"];
 const TYPE_SIZES = {
   ROOM: [220, 150],
   BED: [90, 48],
@@ -35,6 +36,36 @@ const TYPE_SIZES = {
   ELEVATOR: [70, 70],
   LABEL: [140, 36],
 };
+function createMapShapeNode(shape, width, height, styles = {}, sides = 6) {
+  if (shape === "CIRCLE")
+    return new Konva.Circle({
+      x: width / 2,
+      y: height / 2,
+      radius: Math.min(width, height) / 2,
+      ...styles,
+    });
+  if (shape === "ELLIPSE")
+    return new Konva.Ellipse({
+      x: width / 2,
+      y: height / 2,
+      radiusX: width / 2,
+      radiusY: height / 2,
+      ...styles,
+    });
+  if (shape === "TRIANGLE" || shape === "POLYGON") {
+    const radius = Math.min(width, height) / 2;
+    const node = new Konva.RegularPolygon({
+      x: width / 2,
+      y: height / 2,
+      radius,
+      sides: shape === "TRIANGLE" ? 3 : Math.max(3, Math.min(12, sides)),
+      ...styles,
+    });
+    node.scale({ x: width / (radius * 2), y: height / (radius * 2) });
+    return node;
+  }
+  return new Konva.Rect({ x: 0, y: 0, width, height, ...styles });
+}
 const themeColor = (name) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const getLocalDate = () => {
@@ -79,7 +110,7 @@ function toMapBooking(bed) {
       country: resident?.nationality ?? "",
       dept: resident?.department ?? "",
       meal_type: resident?.mealType ?? "",
-      email: resident?.user?.email ?? "",
+      email: resident?.email ?? "",
       phone: resident?.phone ?? "",
     },
     booked_at: booking?.createdAt
@@ -180,11 +211,30 @@ const MAP_OBJECT_OMIT_KEYS = new Set([
   "createdAt",
   "updatedAt",
 ]);
+const SHAPE_LABEL_PREFIX = "__floor_map_shape__:";
 
 function toStoredObject(object) {
-  return Object.fromEntries(
+  const stored = Object.fromEntries(
     Object.entries(object).filter(([key]) => !MAP_OBJECT_OMIT_KEYS.has(key)),
   );
+  if (object.shape) {
+    stored.label = `${SHAPE_LABEL_PREFIX}${JSON.stringify({
+      shape: object.shape,
+      label: object.label ?? "",
+      fontSize: object.fontSize ?? 12,
+      sides: object.sides ?? 6,
+    })}`;
+  }
+  return stored;
+}
+
+function fromStoredObject(object) {
+  if (!object.label?.startsWith(SHAPE_LABEL_PREFIX)) return object;
+  try {
+    return { ...object, ...JSON.parse(object.label.slice(SHAPE_LABEL_PREFIX.length)) };
+  } catch {
+    return object;
+  }
 }
 
 function responseError(error) {
@@ -218,6 +268,7 @@ export default function BookingMapView() {
   const [selectedId, setSelectedId] = useState(null);
   const [zoom, setZoom] = useState(1);
   const [addType, setAddType] = useState("");
+  const [drawingShape, setDrawingShape] = useState("");
   const [canvasReady, setCanvasReady] = useState(false);
   const [canvasRevision, setCanvasRevision] = useState(0);
   const [exportSize, setExportSize] = useState({ width: 1600, height: 1000 });
@@ -227,6 +278,9 @@ export default function BookingMapView() {
   const [hoveredBooking, setHoveredBooking] = useState(null);
   const [tooltipPosition, setTooltipPosition] = useState(null);
   const stageHost = useRef(null);
+  const drawingShapeRef = useRef("");
+  const shapeStartRef = useRef(null);
+  const shapePreviewRef = useRef(null);
   const exportFormatRef = useRef(null);
   const stageRef = useRef(null);
   const layerRef = useRef(null);
@@ -302,7 +356,10 @@ export default function BookingMapView() {
             bedResponse,
           ),
         ]);
-        const mapObjects = assignRoomParents(nextMap.objects ?? [], allBeds);
+        const mapObjects = assignRoomParents(
+          (nextMap.objects ?? []).map(fromStoredObject),
+          allBeds,
+        );
         setMap({ ...nextMap, objects: mapObjects });
         setDraft(null);
         setRooms(allRooms);
@@ -407,7 +464,10 @@ export default function BookingMapView() {
         saved
           ? {
               ...saved,
-              objects: assignRoomParents(saved.objects ?? [], beds),
+              objects: assignRoomParents(
+                (saved.objects ?? []).map(fromStoredObject),
+                beds,
+              ),
             }
           : saved,
       );
@@ -588,6 +648,7 @@ export default function BookingMapView() {
           ? "IN_HOUSE"
           : "VACANT");
       const isSelected = object.id === selectedId;
+      const shapeKind = object.type === "LABEL" ? object.shape : null;
       const allocation =
         object.type === "ROOM" ? (room?.allocation ?? null) : null;
       const isHomeLeave =
@@ -619,10 +680,56 @@ export default function BookingMapView() {
         rotation: parentRoom
           ? (object.rotation ?? 0) - (parentRoom.rotation ?? 0)
           : (object.rotation ?? 0),
-        draggable: editing && !parentRoom,
+        draggable: editing && !drawingShape && !parentRoom,
         name: `map-object-${object.id}`,
       });
-      const rect = new Konva.Rect({
+      const shapeStyles = {
+        fill: shapeKind
+          ? themeColor("--status-confirmed-bg")
+          : object.type === "BED"
+          ? isNonBookableBed
+            ? themeColor("--status-checked_out-bg")
+            : getBedStatusColor(bedStatus)
+          : allocation
+            ? themeColor("--status-allocated-bg")
+            : object.type === "ROOM"
+              ? isVipRoom
+                ? themeColor("--status-confirmed-bg")
+                : themeColor("--status-in_house-fg")
+              : object.type === "WALL"
+                ? themeColor("--status-unknown-fg")
+                : object.type === "DOOR"
+                  ? themeColor("--status-confirmed-bg")
+                  : themeColor("--status-archived-bg"),
+        stroke: isSelected
+          ? themeColor("--brand-nav")
+          : shapeKind
+            ? themeColor("--brand-bold")
+            : isNonBookableBed
+              ? themeColor("--status-checked_out-border")
+              : isHomeLeave
+                ? themeColor("--status-home_leave-border")
+                : allocation
+                  ? themeColor("--status-allocated-border")
+                  : object.type === "ROOM"
+                    ? isVipRoom
+                      ? themeColor("--brand-bold")
+                      : themeColor("--brand-nav")
+                    : themeColor("--status-checked_out-border"),
+        strokeWidth: isSelected ? 3 : isVipRoom ? 2 : 1.5,
+        cornerRadius: object.type === "ROOM" ? 3 : 2,
+        dash: allocation ? [8, 4] : undefined,
+        listening: true,
+      };
+      const shapeNode = shapeKind
+        ? createMapShapeNode(
+            shapeKind,
+            object.width,
+            object.height,
+            shapeStyles,
+            object.sides,
+          )
+        : new Konva.Rect({
         x: 0,
         y: 0,
         width: object.width,
@@ -660,7 +767,7 @@ export default function BookingMapView() {
         cornerRadius: object.type === "ROOM" ? 3 : 2,
         dash: allocation ? [8, 4] : undefined,
       });
-      group.add(rect);
+      group.add(shapeNode);
       if (object.type === "WALL") {
         /* the filled rectangle represents the wall */
       } else if (object.type === "DOOR") {
@@ -708,15 +815,17 @@ export default function BookingMapView() {
           : object.type === "BED"
             ? displayName(bed)
             : object.type === "LABEL"
-              ? object.label
+              ? object.label ?? ""
               : object.type;
       const bedLabel =
         object.type === "BED"
           ? isNonBookableBed
             ? `${label || "Bed"}\nNON-BOOKABLE`
             : `${label || "Bed"}${residentName ? `\n${residentName}` : ""}${bedStatus ? `\n${String(bedStatus).replaceAll("_", " ")}` : ""}`
-          : label || object.type;
-      group.add(
+          : object.type === "LABEL"
+            ? label
+            : label || object.type;
+      if (bedLabel) group.add(
         new Konva.Text({
           x: 5,
           y: object.type === "ROOM" ? 5 : 0,
@@ -729,11 +838,12 @@ export default function BookingMapView() {
               : object.height,
           text: bedLabel,
           fontFamily: "Segoe UI, Arial",
-          fontSize:
-            object.type === "ROOM" ? 15 : isNonBookableBed ? 10 : 12,
+          fontSize: object.fontSize ?? (object.type === "ROOM" ? 15 : isNonBookableBed ? 10 : 12),
           fontStyle: object.type === "ROOM" ? "bold" : "normal",
           fill:
-            allocation
+            shapeKind
+              ? themeColor("--brand-nav")
+              : allocation
               ? themeColor("--status-allocated-fg")
               : isNonBookableBed
                 ? themeColor("--status-checked_out-fg")
@@ -747,6 +857,7 @@ export default function BookingMapView() {
                       : themeColor("--status-unknown-fg"),
           align: "center",
           verticalAlign: object.type === "ROOM" ? "top" : "middle",
+          wrap: "word",
           listening: false,
         }),
       );
@@ -806,12 +917,14 @@ export default function BookingMapView() {
           setObjects((items) => {
             const item = items.find((entry) => entry.id === object.id);
             if (!item) return items;
+            const isRoundOrSquare = ["CIRCLE", "SQUARE"].includes(item.shape);
+            const shapeSize = Math.max(item.width * scaleX, item.height * scaleY);
             const next = {
               ...item,
               x: group.x(),
               y: group.y(),
-              width: Math.max(16, item.width * scaleX),
-              height: Math.max(12, item.height * scaleY),
+              width: Math.max(16, isRoundOrSquare ? shapeSize : item.width * scaleX),
+              height: Math.max(12, isRoundOrSquare ? shapeSize : item.height * scaleY),
               rotation: group.rotation(),
             };
             if (item.type === "ROOM")
@@ -855,6 +968,7 @@ export default function BookingMapView() {
     backgroundImage,
     canvasRevision,
     updateHoverPosition,
+    drawingShape,
   ]);
 
   useLayoutEffect(() => {
@@ -942,6 +1056,123 @@ export default function BookingMapView() {
       setCanvasReady(false);
     };
   }, [map]);
+  useEffect(() => {
+    drawingShapeRef.current = drawingShape;
+    const stage = stageRef.current;
+    const layer = layerRef.current;
+    if (!stage || !layer || !canvasReady) return undefined;
+    stage.draggable(!(editing && drawingShape));
+    if (!editing || !drawingShape) return undefined;
+
+    const getMapPoint = () => {
+      const pointer = stage.getPointerPosition();
+      return pointer
+        ? stage.getAbsoluteTransform().copy().invert().point(pointer)
+        : null;
+    };
+    const normalizedShape = (start, point) => {
+      let endX = Math.max(0, Math.min(canvasWidth, point.x));
+      let endY = Math.max(0, Math.min(canvasHeight, point.y));
+      if (drawingShape === "SQUARE" || drawingShape === "CIRCLE") {
+        const size = Math.max(Math.abs(endX - start.x), Math.abs(endY - start.y));
+        endX = start.x + Math.sign(endX - start.x || 1) * size;
+        endY = start.y + Math.sign(endY - start.y || 1) * size;
+      }
+      return {
+        x: Math.min(start.x, endX),
+        y: Math.min(start.y, endY),
+        width: Math.abs(endX - start.x),
+        height: Math.abs(endY - start.y),
+      };
+    };
+    const updatePreview = (bounds) => {
+      const preview = shapePreviewRef.current;
+      if (!preview) return;
+      preview.position({ x: bounds.x, y: bounds.y });
+      preview.destroyChildren();
+      preview.add(
+        createMapShapeNode(drawingShape, bounds.width, bounds.height, {
+          fill: themeColor("--status-confirmed-bg"),
+          stroke: themeColor("--brand-bold"),
+          strokeWidth: 2,
+        }),
+      );
+      preview.add(
+        new Konva.Text({
+          x: 5,
+          y: 0,
+          width: Math.max(0, bounds.width - 10),
+          height: bounds.height,
+          text: "Label",
+          fontFamily: "Segoe UI, Arial",
+          fontSize: 12,
+          fill: themeColor("--brand-nav"),
+          align: "center",
+          verticalAlign: "middle",
+          listening: false,
+        }),
+      );
+      layer.batchDraw();
+    };
+    const handleStart = (event) => {
+      event.evt?.preventDefault();
+      event.cancelBubble = true;
+      const point = getMapPoint();
+      if (!point) return;
+      shapeStartRef.current = point;
+      const preview = new Konva.Group({ listening: false });
+      shapePreviewRef.current = preview;
+      layer.add(preview);
+      updatePreview(normalizedShape(point, point));
+    };
+    const handleMove = () => {
+      if (!shapeStartRef.current) return;
+      const point = getMapPoint();
+      if (point) updatePreview(normalizedShape(shapeStartRef.current, point));
+    };
+    const handleEnd = () => {
+      if (!shapeStartRef.current) return;
+      const point = getMapPoint();
+      const bounds = point
+        ? normalizedShape(shapeStartRef.current, point)
+        : null;
+      shapeStartRef.current = null;
+      shapePreviewRef.current?.destroy();
+      shapePreviewRef.current = null;
+      if (!bounds || bounds.width < 12 || bounds.height < 12) {
+        layer.batchDraw();
+        return;
+      }
+      const id = `local-${crypto.randomUUID()}`;
+      const shapeObject = {
+        id,
+        type: "LABEL",
+        shape: drawingShape,
+        label: "Label",
+        fontSize: 12,
+        sides: drawingShape === "POLYGON" ? 6 : undefined,
+        ...bounds,
+        rotation: 0,
+        zIndex: Math.max(0, ...objects.map((item) => item.zIndex ?? 0)) + 1,
+      };
+      setObjects((items) => [...items, shapeObject]);
+      setSelectedId(id);
+      drawingShapeRef.current = "";
+      setDrawingShape("");
+      layer.batchDraw();
+    };
+    stage.on("mousedown touchstart", handleStart);
+    stage.on("mousemove touchmove", handleMove);
+    stage.on("mouseup touchend", handleEnd);
+    return () => {
+      stage.off("mousedown touchstart", handleStart);
+      stage.off("mousemove touchmove", handleMove);
+      stage.off("mouseup touchend", handleEnd);
+      shapePreviewRef.current?.destroy();
+      shapePreviewRef.current = null;
+      shapeStartRef.current = null;
+    };
+  }, [drawingShape, editing, canvasReady, canvasWidth, canvasHeight, objects]);
   useEffect(() => {
     if (!stageRef.current || !canvasReady) return;
     stageRef.current.width(viewport.width);
@@ -1153,6 +1384,8 @@ export default function BookingMapView() {
         if (!Number.isFinite(nextValue)) return items;
         if (key === "width") nextValue = Math.max(16, nextValue);
         if (key === "height") nextValue = Math.max(12, nextValue);
+        if (key === "fontSize") nextValue = Math.max(8, Math.min(48, nextValue));
+        if (key === "sides") nextValue = Math.max(3, Math.min(12, nextValue));
       }
       const next = { ...item, [key]: nextValue };
       if (item.type === "ROOM")
@@ -1520,7 +1753,24 @@ export default function BookingMapView() {
                             </select>
                           )}
                         </div>
-                        
+                        <div className="floor-map-add">
+                          <label htmlFor="floor-map-draw-shape">Draw shape</label>
+                          <select
+                            id="floor-map-draw-shape"
+                            className="permission-role-selector"
+                            value={drawingShape}
+                            onChange={(event) => setDrawingShape(event.target.value)}
+                          >
+                            <option value="">Choose shape</option>
+                            {DRAW_SHAPES.map((shape) => (
+                              <option key={shape} value={shape}>
+                                {shape[0] + shape.slice(1).toLowerCase()}
+                              </option>
+                            ))}
+                          </select>
+                          {drawingShape && <p className="muted">Drag on the map to draw a {drawingShape.toLowerCase()}.</p>}
+                        </div>
+
                         {selected ? (
                           <>
                             <div className="floor-map-editor-section">
@@ -1544,19 +1794,29 @@ export default function BookingMapView() {
                                   </p>
                                 )}
                               {selected.type === "LABEL" && (
-                                <label>
-                                  Label
-                                  <input
-                                    className="form-control"
-                                    value={selected.label ?? ""}
-                                    onChange={(event) =>
-                                      changeSelected(
-                                        "label",
-                                        event.target.value,
-                                      )
-                                    }
-                                  />
-                                </label>
+                                <>
+                                  <label>
+                                    Label
+                                    <input
+                                      className="form-control"
+                                      value={selected.label ?? ""}
+                                      onChange={(event) => changeSelected("label", event.target.value)}
+                                    />
+                                  </label>
+                                  <label>
+                                    Font size
+                                    <input className="form-control" type="number" min="8" max="48" value={selected.fontSize ?? 12} onChange={(event) => changeSelected("fontSize", event.target.value)} />
+                                  </label>
+                                  {selected.shape && selected.label && (
+                                    <button type="button" className="btn btn-neutral" onClick={() => changeSelected("label", "")}>Remove label</button>
+                                  )}
+                                  {selected.shape === "POLYGON" && (
+                                    <label>
+                                      Polygon sides
+                                      <input className="form-control" type="number" min="3" max="12" value={selected.sides ?? 6} onChange={(event) => changeSelected("sides", event.target.value)} />
+                                    </label>
+                                  )}
+                                </>
                               )}
                               {["x", "y", "width", "height", "rotation"].map(
                                 (key) => (

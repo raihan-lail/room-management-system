@@ -140,7 +140,7 @@ export default function BookingDetailsModal({
   const residentFields = booking
     ? [
         { label: "Full Name", value: booking.resident?.fullName },
-        { label: "Email", value: booking.resident?.user?.email },
+        { label: "Email", value: booking.resident?.email },
         { label: "Phone", value: booking.resident?.phone },
         {
           label: "Gender",
