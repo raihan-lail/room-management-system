@@ -105,6 +105,7 @@ export default function BookingApproval() {
     setActiveTab(tab);
     setCurrentPage(1);
     setSearch("");
+    setSelectedRequestIds([]);
     setSuccess("");
     setSortConfig({ key: null, direction: "asc" });
   };
@@ -388,7 +389,7 @@ export default function BookingApproval() {
             {error}
           </div>
         )}
-        {success && <div className="alert alert-success" role="status">{success}</div>}
+        {success && <div className="frontdesk-overdue-alert" role="status">{success}</div>}
 
         {/* TABLE CARD */}
         <section className="table-card content">

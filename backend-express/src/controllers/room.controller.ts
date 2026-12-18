@@ -640,7 +640,12 @@ export async function deleteRoom(req: AuthRequest, res: Response) {
         ...roomSiteFilter(actor),
       },
       include: {
-        _count: { select: { beds: true } },
+        beds: {
+          select: {
+            id: true,
+            _count: { select: { bookings: true } },
+          },
+        },
       },
     });
 
@@ -648,14 +653,25 @@ export async function deleteRoom(req: AuthRequest, res: Response) {
       return res.status(404).json({ message: "Room not found" });
     }
 
-    if (room._count.beds > 0) {
+    const occupiedBed = room.beds.find((bed) => bed._count.bookings > 0);
+    if (occupiedBed) {
       return res.status(409).json({
-        message:
-          "Cannot delete a room that still has beds. Remove its beds first if they have no dependent bookings.",
+        message: "Cannot delete a room with beds that have booking records.",
       });
     }
 
-    await prisma.room.delete({ where: { id } });
+    const bedIds = room.beds.map((bed) => bed.id);
+    await prisma.$transaction(async (tx) => {
+      await tx.floorMapObject.deleteMany({
+        where: {
+          OR: [{ roomId: id }, ...(bedIds.length ? [{ bedId: { in: bedIds } }] : [])],
+        },
+      });
+      if (bedIds.length) {
+        await tx.bed.deleteMany({ where: { id: { in: bedIds } } });
+      }
+      await tx.room.delete({ where: { id } });
+    });
 
     await notifyActor(req, {
       title: "Room Deleted",
