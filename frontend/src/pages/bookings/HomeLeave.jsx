@@ -125,8 +125,7 @@ export default function HomeLeave() {
       await loadHomeLeaves();
     } catch (err) {
       setActionError(err.message || "Failed to delete home leaves.");
-    } finally {
-    }
+    } 
   };
 
   const handleSort = (key) => {
@@ -153,14 +152,15 @@ export default function HomeLeave() {
     setCurrentPage(1);
   };
 
-  const sortedHomeLeaves = useMemo(() => {
-    if (!sortConfig.key) return homeLeaves;
+  const { key: sortKey, direction: sortDirection } = sortConfig;
+  const sortedHomeLeaves = (() => {
+    if (!sortKey) return homeLeaves;
 
     return [...homeLeaves].sort((a, b) => {
       let aValue;
       let bValue;
 
-      switch (sortConfig.key) {
+      switch (sortKey) {
         case "booking_id":
           aValue = a.booking?.bookingNumber;
           bValue = b.booking?.bookingNumber;
@@ -204,16 +204,16 @@ export default function HomeLeave() {
       bValue = (bValue ?? "").toString().toLowerCase();
 
       if (aValue < bValue) {
-        return sortConfig.direction === "asc" ? -1 : 1;
+        return sortDirection === "asc" ? -1 : 1;
       }
 
       if (aValue > bValue) {
-        return sortConfig.direction === "asc" ? 1 : -1;
+        return sortDirection === "asc" ? 1 : -1;
       }
 
       return 0;
     });
-  }, [homeLeaves, sortConfig]);
+  })();
 
   const allVisibleSelected = sortedHomeLeaves.length > 0 && sortedHomeLeaves.every((leave) => selectedHomeLeaveIdSet.has(leave.id));
   const someVisibleSelected = !allVisibleSelected && sortedHomeLeaves.some((leave) => selectedHomeLeaveIdSet.has(leave.id));
