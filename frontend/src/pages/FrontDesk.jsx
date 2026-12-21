@@ -171,6 +171,9 @@ export default function FrontDesk() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [search, setSearch] = useState("");
+  const [locations, setLocations] = useState([]);
+  const [filterLocationId, setFilterLocationId] = useState("");
+  const [filterFloorId, setFilterFloorId] = useState("");
   const [segment, setSegment] = useState("arrival");
   const [sortConfig, setSortConfig] = useState({
     key: null,
@@ -281,6 +284,8 @@ export default function FrontDesk() {
         if (tab === "in-house" && isCurrentRange)
           params.set("status", "IN_HOUSE");
         if (search.trim()) params.set("search", search.trim());
+        if (filterLocationId) params.set("locationId", filterLocationId);
+        if (filterFloorId) params.set("floorId", filterFloorId);
         return params;
       };
 
@@ -295,6 +300,8 @@ export default function FrontDesk() {
                   startedAtTo: endDate,
                   ...(isCurrentRange ? { status: "ACTIVE" } : {}),
                   ...(search.trim() ? { search: search.trim() } : {}),
+                  ...(filterLocationId ? { locationId: filterLocationId } : {}),
+                  ...(filterFloorId ? { floorId: filterFloorId } : {}),
                 })
               : buildParams(tab);
           const countResponse = await apiRequest(
@@ -313,6 +320,8 @@ export default function FrontDesk() {
         startedAtTo: endDate,
         ...(isCurrentRange ? { status: "ACTIVE" } : {}),
         ...(search.trim() ? { search: search.trim() } : {}),
+        ...(filterLocationId ? { locationId: filterLocationId } : {}),
+        ...(filterFloorId ? { floorId: filterFloorId } : {}),
       });
       const [response, ...otherCounts] = await Promise.all([
         apiRequest(
@@ -370,6 +379,8 @@ export default function FrontDesk() {
     pageSize,
     isCurrentRange,
     search,
+    filterLocationId,
+    filterFloorId,
     segment,
     startDate,
     endDate,
@@ -382,6 +393,23 @@ export default function FrontDesk() {
 
     return () => window.clearTimeout(timer);
   }, [loadBookings]);
+
+  const loadLocations = useCallback(async () => {
+    try {
+      const response = await apiRequest("/api/location");
+      setLocations(response?.data ?? []);
+    } catch (err) {
+      setError(err.message || "Failed to load locations.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      loadLocations();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [loadLocations]);
 
   useEffect(() => {
     if (!actionSuccess) return undefined;
@@ -485,6 +513,8 @@ export default function FrontDesk() {
       if (segment === "in-house" && isCurrentRange)
         params.set("status", "IN_HOUSE");
       if (search.trim()) params.set("search", search.trim());
+      if (filterLocationId) params.set("locationId", filterLocationId);
+      if (filterFloorId) params.set("floorId", filterFloorId);
 
       const response = await apiRequest(`/api/booking?${params.toString()}`);
 
@@ -806,6 +836,57 @@ export default function FrontDesk() {
     setActionSuccess("");
   };
 
+  const handleLocationFilterChange = (value) => {
+    setFilterLocationId(value);
+
+    // Drop a floor filter that no longer belongs to the selected location.
+    if (value) {
+      const location = locations.find((item) => item.id === value);
+      const floorStillValid = (location?.floors ?? []).some(
+        (floor) => floor.id === filterFloorId
+      );
+
+      if (!floorStillValid) {
+        setFilterFloorId("");
+      }
+    }
+
+    setCurrentPage(1);
+    setActionSuccess("");
+  };
+
+  const handleFloorFilterChange = (value) => {
+    setFilterFloorId(value);
+    setCurrentPage(1);
+    setActionSuccess("");
+  };
+
+  const locationFilterOptions = useMemo(
+    () =>
+      locations.map((location) => ({
+        value: location.id,
+        label: location.name,
+      })),
+    [locations]
+  );
+
+  const floorFilterOptions = useMemo(() => {
+    const scopedLocations = filterLocationId
+      ? locations.filter((location) => location.id === filterLocationId)
+      : locations;
+
+    return scopedLocations.flatMap((location) =>
+      (location.floors ?? [])
+        .filter((floor) => floor.isActive !== false)
+        .map((floor) => ({
+          value: floor.id,
+          label: filterLocationId
+            ? floor.name
+            : `${location.name} · ${floor.name}`,
+        }))
+    );
+  }, [locations, filterLocationId]);
+
   const getBookingRowActions = (booking) => {
     const actions = [];
 
@@ -1015,22 +1096,61 @@ export default function FrontDesk() {
 
         {/* TOOLBAR */}
         <div className="bookings-toolbar form-actions frontdesk-toolbar">
-          <label className="history-search">
-            <i className="bi bi-search" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label={
-                isHomeLeave ? "Search home leaves" : "Search bookings"
-              }
-              placeholder={
-                isHomeLeave
-                  ? "Search by booking ID or name..."
-                  : "Search by room, guest, country, status..."
-              }
-              value={search}
-              onChange={(event) => handleSearchChange(event.target.value)}
-            />
-          </label>
+          <div className="bookings-toolbar__filters">
+            <label className="history-search">
+              <i className="bi bi-search" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={
+                  isHomeLeave ? "Search home leaves" : "Search bookings"
+                }
+                placeholder={
+                  isHomeLeave
+                    ? "Search by booking ID or name..."
+                    : "Search by room, guest, country, status..."
+                }
+                value={search}
+                onChange={(event) => handleSearchChange(event.target.value)}
+              />
+            </label>
+
+            <label className="calendar-date-filter">
+              <span>Location</span>
+              <select
+                aria-label="Filter by location"
+                value={filterLocationId}
+                onChange={(event) =>
+                  handleLocationFilterChange(event.target.value)
+                }
+              >
+                <option value="">All locations</option>
+                {locationFilterOptions.map((location) => (
+                  <option key={location.value} value={location.value}>
+                    {location.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="calendar-date-filter">
+              <span>Floor</span>
+              <select
+                aria-label="Filter by floor"
+                value={filterFloorId}
+                onChange={(event) =>
+                  handleFloorFilterChange(event.target.value)
+                }
+              >
+                <option value="">All floors</option>
+                {floorFilterOptions.map((floor) => (
+                  <option key={floor.value} value={floor.value}>
+                    {floor.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           <div className="bookings-toolbar__actions">
             {segment === "arrival" && hasPermission("bookings.create") && (
               <>

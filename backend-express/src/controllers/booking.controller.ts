@@ -387,6 +387,12 @@ export async function listBookings(
       typeof req.query.search === "string"
         ? req.query.search.trim()
         : "";
+    const locationId =
+      typeof req.query.locationId === "string"
+        ? req.query.locationId.trim()
+        : "";
+    const floorId =
+      typeof req.query.floorId === "string" ? req.query.floorId.trim() : "";
 
     const sortBy =
       typeof req.query.sortBy === "string" ? req.query.sortBy.trim() : "";
@@ -703,6 +709,17 @@ export async function listBookings(
           ],
         },
       ];
+    }
+
+    if (locationId || floorId) {
+      where.bed = {
+        room: {
+          floor: {
+            ...(floorId ? { id: floorId } : {}),
+            ...(locationId ? { locationId } : {}),
+          },
+        },
+      };
     }
 
     if (req.query.idsOnly === "true") {
@@ -2395,13 +2412,36 @@ export async function listHomeLeaves(
       typeof req.query.search === "string"
         ? req.query.search.trim()
         : "";
+    const locationId =
+      typeof req.query.locationId === "string"
+        ? req.query.locationId.trim()
+        : "";
+    const floorId =
+      typeof req.query.floorId === "string" ? req.query.floorId.trim() : "";
     const status = req.query.status;
     const startedAtFrom = typeof req.query.startedAtFrom === "string" ? req.query.startedAtFrom : "";
     const startedAtTo = typeof req.query.startedAtTo === "string" ? req.query.startedAtTo : "";
 
+    const bedFilter: Prisma.BookingWhereInput | null =
+      locationId || floorId
+        ? {
+            bed: {
+              room: {
+                floor: {
+                  ...(floorId ? { id: floorId } : {}),
+                  ...(locationId ? { locationId } : {}),
+                },
+              },
+            },
+          }
+        : null;
+
     const siteBookingFilter = getSiteBookingFilter(actor);
+    const baseBookingFilter: Prisma.BookingWhereInput = bedFilter
+      ? { AND: [siteBookingFilter, bedFilter] }
+      : siteBookingFilter;
     const where: Prisma.HomeLeaveWhereInput = {
-      booking: siteBookingFilter,
+      booking: baseBookingFilter,
     };
 
     if (req.query.residentId) {
@@ -2411,7 +2451,7 @@ export async function listHomeLeaves(
       }
 
       where.booking = {
-        ...siteBookingFilter,
+        ...baseBookingFilter,
         residentId: req.query.residentId,
       };
     }
