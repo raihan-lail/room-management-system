@@ -705,6 +705,16 @@ export async function listBookings(
       ];
     }
 
+    if (req.query.idsOnly === "true") {
+      const bookings = await prisma.booking.findMany({
+        where,
+        select: { id: true },
+      });
+
+      res.status(200).json({ ids: bookings.map((booking) => booking.id) });
+      return;
+    }
+
     const bookingInclude: Prisma.BookingInclude = {
       resident: {
         select: {
@@ -2462,6 +2472,16 @@ export async function listHomeLeaves(
       ];
     }
 
+    if (req.query.idsOnly === "true") {
+      const homeLeaves = await prisma.homeLeave.findMany({
+        where,
+        select: { id: true },
+      });
+
+      res.status(200).json({ ids: homeLeaves.map((homeLeave) => homeLeave.id) });
+      return;
+    }
+
     const [total, homeLeaves] = await prisma.$transaction([
       prisma.homeLeave.count({ where }),
       prisma.homeLeave.findMany({
@@ -2589,11 +2609,6 @@ export async function bulkDeleteHomeLeaves(
       sendError(res, 400, "Select at least one home leave to delete.");
       return;
     }
-    if (ids.length > MAX_PAGE_SIZE) {
-      sendError(res, 400, `A maximum of ${MAX_PAGE_SIZE} home leaves can be deleted at once.`);
-      return;
-    }
-
     const homeLeaves = await prisma.$transaction(async (tx) => {
       const existing = await tx.homeLeave.findMany({
         where: { id: { in: ids }, booking: getSiteBookingFilter(actor) },
@@ -3441,15 +3456,6 @@ export async function bulkDeleteBookings(
 
     if (!ids.length) {
       sendError(res, 400, "Select at least one booking to delete.");
-      return;
-    }
-
-    if (ids.length > MAX_PAGE_SIZE) {
-      sendError(
-        res,
-        400,
-        `A maximum of ${MAX_PAGE_SIZE} bookings can be deleted at once.`,
-      );
       return;
     }
 

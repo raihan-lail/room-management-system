@@ -146,6 +146,7 @@ export default function BookingTableView() {
   const [deletingBooking, setDeletingBooking] = useState(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [selectedBookingIds, setSelectedBookingIds] = useState([]);
+  const [isSelectingAll, setIsSelectingAll] = useState(false);
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
   const [isSavingAction, setIsSavingAction] = useState(false);
@@ -262,12 +263,9 @@ export default function BookingTableView() {
     () => new Set(selectedBookingIds),
     [selectedBookingIds],
   );
-  const allVisibleSelected =
-    bookings.length > 0 &&
-    bookings.every((booking) => selectedBookingIdSet.has(booking.id));
-  const someVisibleSelected =
-    !allVisibleSelected &&
-    bookings.some((booking) => selectedBookingIdSet.has(booking.id));
+  const allBookingsSelected =
+    pagination.total > 0 && selectedBookingIds.length === pagination.total;
+  const someBookingsSelected = selectedBookingIds.length > 0 && !allBookingsSelected;
 
   const toggleBookingSelection = (id) => {
     setSelectedBookingIds((prev) =>
@@ -275,17 +273,43 @@ export default function BookingTableView() {
     );
   };
 
-  const toggleAllVisibleBookings = () => {
-    if (allVisibleSelected) {
-      setSelectedBookingIds((prev) =>
-        prev.filter((id) => !bookings.some((booking) => booking.id === id)),
-      );
+  const toggleAllBookings = async () => {
+    if (allBookingsSelected) {
+      setSelectedBookingIds([]);
       return;
     }
 
-    setSelectedBookingIds((prev) => [
-      ...new Set([...prev, ...bookings.map((booking) => booking.id)]),
-    ]);
+    setIsSelectingAll(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams({ idsOnly: "true" });
+
+      if (search.trim()) params.set("search", search.trim());
+      if (statusFilter) params.set("status", statusFilter);
+
+      if (startedAtFrom) {
+        params.set(
+          "startedAtFrom",
+          new Date(`${startedAtFrom}T00:00:00.000Z`).toISOString(),
+        );
+      }
+
+      if (startedAtTo) {
+        params.set(
+          "startedAtTo",
+          new Date(`${startedAtTo}T23:59:59.999Z`).toISOString(),
+        );
+      }
+
+      const response = await apiRequest(`/api/booking?${params.toString()}`);
+
+      setSelectedBookingIds(Array.isArray(response?.ids) ? response.ids : []);
+    } catch (err) {
+      setError(err.message || "Failed to select all bookings.");
+    } finally {
+      setIsSelectingAll(false);
+    }
   };
 
   const handleSort = (key) => {
@@ -652,13 +676,13 @@ export default function BookingTableView() {
                       <input
                         type="checkbox"
                         className="table-checkbox"
-                        aria-label="Select all bookings on this page"
-                        checked={allVisibleSelected}
-                        disabled={isLoading || bookings.length === 0}
-                        onChange={toggleAllVisibleBookings}
+                        aria-label="Select all bookings"
+                        checked={allBookingsSelected}
+                        disabled={isLoading || pagination.total === 0 || isSelectingAll}
+                        onChange={toggleAllBookings}
                         ref={(element) => {
                           if (element) {
-                            element.indeterminate = someVisibleSelected;
+                            element.indeterminate = someBookingsSelected;
                           }
                         }}
                       />
