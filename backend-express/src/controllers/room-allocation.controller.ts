@@ -41,11 +41,17 @@ export async function listRoomAllocations(
         : "";
     const roomId =
       typeof req.query.roomId === "string" ? req.query.roomId : "";
+    const locationId =
+      typeof req.query.locationId === "string"
+        ? req.query.locationId.trim()
+        : "";
+    const floorId =
+      typeof req.query.floorId === "string" ? req.query.floorId.trim() : "";
     const search =
       typeof req.query.search === "string" ? req.query.search.trim() : "";
 
     const where: Prisma.RoomAllocationWhereInput = {
-      ...allocationSiteFilter(actor),
+      ...allocationSiteFilter(actor, { locationId, floorId }),
       ...(purpose
         ? { purpose: { contains: purpose, mode: "insensitive" } }
         : {}),

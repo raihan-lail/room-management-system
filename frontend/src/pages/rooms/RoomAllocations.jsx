@@ -46,6 +46,7 @@ export default function RoomAllocation() {
 
   const [allocationList, setAllocationList] = useState([]);
   const [rooms, setRooms] = useState([]);
+  const [locations, setLocations] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
     pageSize: PAGE_SIZE,
@@ -56,6 +57,8 @@ export default function RoomAllocation() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [search, setSearch] = useState("");
+  const [filterLocationId, setFilterLocationId] = useState("");
+  const [filterFloorId, setFilterFloorId] = useState("");
   const [sortConfig, setSortConfig] = useState({
     key: null,
     direction: "asc",
@@ -81,6 +84,14 @@ export default function RoomAllocation() {
         search: search.trim(),
       });
 
+      if (filterLocationId) {
+        params.set("locationId", filterLocationId);
+      }
+
+      if (filterFloorId) {
+        params.set("floorId", filterFloorId);
+      }
+
       const response = await apiRequest(
         `/api/room-allocation?${params.toString()}`
       );
@@ -101,7 +112,7 @@ export default function RoomAllocation() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize, search]);
+  }, [currentPage, pageSize, search, filterLocationId, filterFloorId]);
 
   const loadRooms = useCallback(async () => {
     try {
@@ -115,6 +126,15 @@ export default function RoomAllocation() {
       );
     } catch (err) {
       setError(err.message || "Failed to load rooms.");
+    }
+  }, []);
+
+  const loadLocations = useCallback(async () => {
+    try {
+      const response = await apiRequest("/api/location");
+      setLocations(response?.data ?? []);
+    } catch (err) {
+      setError(err.message || "Failed to load locations.");
     }
   }, []);
 
@@ -133,6 +153,40 @@ export default function RoomAllocation() {
 
     return () => window.clearTimeout(timer);
   }, [loadRooms]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      loadLocations();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [loadLocations]);
+
+  const locationFilterOptions = useMemo(
+    () =>
+      locations.map((location) => ({
+        value: location.id,
+        label: location.name,
+      })),
+    [locations]
+  );
+
+  const floorFilterOptions = useMemo(() => {
+    const scopedLocations = filterLocationId
+      ? locations.filter((location) => location.id === filterLocationId)
+      : locations;
+
+    return scopedLocations.flatMap((location) =>
+      (location.floors ?? [])
+        .filter((floor) => floor.isActive !== false)
+        .map((floor) => ({
+          value: floor.id,
+          label: filterLocationId
+            ? floor.name
+            : `${location.name} · ${floor.name}`,
+        }))
+    );
+  }, [locations, filterLocationId]);
 
   const allocationSchema = useMemo(() => {
     const editingRoom = editingRow?.room;
@@ -236,6 +290,29 @@ export default function RoomAllocation() {
     }
   }, [currentPage, loadAllocations]);
 
+  const handleLocationFilterChange = (value) => {
+    setFilterLocationId(value);
+
+    // Drop a floor filter that no longer belongs to the selected location.
+    if (value) {
+      const location = locations.find((item) => item.id === value);
+      const floorStillValid = (location?.floors ?? []).some(
+        (floor) => floor.id === filterFloorId
+      );
+
+      if (!floorStillValid) {
+        setFilterFloorId("");
+      }
+    }
+
+    setCurrentPage(1);
+  };
+
+  const handleFloorFilterChange = (value) => {
+    setFilterFloorId(value);
+    setCurrentPage(1);
+  };
+
   const handleSearchChange = (value) => {
     setSearch(value);
     setCurrentPage(1);
@@ -304,16 +381,54 @@ export default function RoomAllocation() {
 
         {/* TOOLBAR */}
         <div className="bookings-toolbar form-actions">
-          <label className="history-search">
-            <i className="bi bi-search" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search room allocations"
-              placeholder="Search by room, purpose, description..."
-              value={search}
-              onChange={(event) => handleSearchChange(event.target.value)}
-            />
-          </label>
+          <div className="bookings-toolbar__filters">
+            <label className="history-search">
+              <i className="bi bi-search" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search room allocations"
+                placeholder="Search by room, purpose, description..."
+                value={search}
+                onChange={(event) => handleSearchChange(event.target.value)}
+              />
+            </label>
+
+            <label className="calendar-date-filter">
+              <span>Location</span>
+              <select
+                aria-label="Filter by location"
+                value={filterLocationId}
+                onChange={(event) =>
+                  handleLocationFilterChange(event.target.value)
+                }
+              >
+                <option value="">All locations</option>
+                {locationFilterOptions.map((location) => (
+                  <option key={location.value} value={location.value}>
+                    {location.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="calendar-date-filter">
+              <span>Floor</span>
+              <select
+                aria-label="Filter by floor"
+                value={filterFloorId}
+                onChange={(event) =>
+                  handleFloorFilterChange(event.target.value)
+                }
+              >
+                <option value="">All floors</option>
+                {floorFilterOptions.map((floor) => (
+                  <option key={floor.value} value={floor.value}>
+                    {floor.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
           <div className="bookings-toolbar__actions">
             <FlexibleButton
