@@ -211,6 +211,7 @@ export default function FrontDesk() {
   const [checkingInBooking, setCheckingInBooking] = useState(null);
   const [checkingOutBooking, setCheckingOutBooking] = useState(null);
   const [selectedFrontdeskIds, setSelectedFrontdeskIds] = useState([]);
+  const [isSelectingAll, setIsSelectingAll] = useState(false);
   const [bulkFrontdeskAction, setBulkFrontdeskAction] = useState(null);
   const [viewingBookingId, setViewingBookingId] = useState(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -450,12 +451,11 @@ export default function FrontDesk() {
     () => new Set(selectedFrontdeskIds),
     [selectedFrontdeskIds],
   );
-  const allVisibleFrontdeskSelected =
-    bookingList.length > 0 &&
-    bookingList.every((booking) => selectedFrontdeskSet.has(booking.id));
-  const someVisibleFrontdeskSelected =
-    !allVisibleFrontdeskSelected &&
-    bookingList.some((booking) => selectedFrontdeskSet.has(booking.id));
+  const allFrontdeskSelected =
+    bookingPagination.total > 0 &&
+    selectedFrontdeskIds.length === bookingPagination.total;
+  const someFrontdeskSelected =
+    selectedFrontdeskIds.length > 0 && !allFrontdeskSelected;
 
   const toggleFrontdeskSelection = (id) => {
     setSelectedFrontdeskIds((previous) =>
@@ -465,32 +465,50 @@ export default function FrontDesk() {
     );
   };
 
-  const toggleAllVisibleFrontdesk = () => {
-    if (allVisibleFrontdeskSelected) {
-      setSelectedFrontdeskIds((previous) =>
-        previous.filter((id) => !bookingList.some((booking) => booking.id === id)),
-      );
+  const toggleAllFrontdesk = async () => {
+    if (allFrontdeskSelected) {
+      setSelectedFrontdeskIds([]);
       return;
     }
-    setSelectedFrontdeskIds((previous) => [
-      ...new Set([...previous, ...bookingList.map((booking) => booking.id)]),
-    ]);
+
+    setIsSelectingAll(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams({
+        idsOnly: "true",
+        tab: toApiTab(segment),
+        startDate,
+        endDate,
+        ...(isCurrentRange ? {} : { history: "true" }),
+      });
+      if (segment === "in-house" && isCurrentRange)
+        params.set("status", "IN_HOUSE");
+      if (search.trim()) params.set("search", search.trim());
+
+      const response = await apiRequest(`/api/booking?${params.toString()}`);
+
+      setSelectedFrontdeskIds(
+        Array.isArray(response?.ids) ? response.ids : [],
+      );
+    } catch (err) {
+      setError(err.message || "Failed to select all bookings.");
+    } finally {
+      setIsSelectingAll(false);
+    }
   };
 
   const runBulkFrontdeskAction = async () => {
     if (!bulkFrontdeskAction || !selectedFrontdeskIds.length) return;
     const action = bulkFrontdeskAction;
-    const selectedBookings = bookingList.filter((booking) =>
-      selectedFrontdeskSet.has(booking.id),
-    );
     setIsSavingAction(true);
     setActionError("");
     setActionSuccess("");
     setBulkFrontdeskAction(null);
     try {
       const results = await Promise.allSettled(
-        selectedBookings.map((booking) =>
-          apiRequest(`/api/booking/${booking.id}/${action}`, {
+        selectedFrontdeskIds.map((id) =>
+          apiRequest(`/api/booking/${id}/${action}`, {
             method: "POST",
             ...(action === "cancel"
               ? { body: JSON.stringify({ reason: "Bulk cancellation requested" }) }
@@ -1121,12 +1139,12 @@ export default function FrontDesk() {
                       <input
                         type="checkbox"
                         className="table-checkbox"
-                        aria-label={`Select all ${segment === "arrival" ? "arrivals" : segment === "departure" ? "departures" : segment === "near-end" ? "near-end bookings" : "in-house bookings"} on this page`}
-                        checked={allVisibleFrontdeskSelected}
-                        disabled={isLoading || bookingList.length === 0}
-                        onChange={toggleAllVisibleFrontdesk}
+                        aria-label={`Select all ${segment === "arrival" ? "arrivals" : segment === "departure" ? "departures" : segment === "near-end" ? "near-end bookings" : "in-house bookings"}`}
+                        checked={allFrontdeskSelected}
+                        disabled={isLoading || bookingPagination.total === 0 || isSelectingAll}
+                        onChange={toggleAllFrontdesk}
                         ref={(element) => {
-                          if (element) element.indeterminate = someVisibleFrontdeskSelected;
+                          if (element) element.indeterminate = someFrontdeskSelected;
                         }}
                       />
                     </th>

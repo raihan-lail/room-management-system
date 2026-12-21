@@ -23,7 +23,6 @@ import {
 } from "../helpers/resident.helper.js";
 import {
   deleteBookingDependents,
-  MAX_PAGE_SIZE,
   refreshBedStatus,
 } from "../helpers/booking.helper.js";
 
@@ -138,6 +137,15 @@ export async function listResidents(req: AuthRequest, res: Response) {
           }
         : {}),
     };
+
+    if (req.query.idsOnly === "true") {
+      const residents = await prisma.resident.findMany({
+        where,
+        select: { id: true },
+      });
+
+      return res.json({ ids: residents.map((resident) => resident.id) });
+    }
 
     const [residents, total] = await prisma.$transaction([
       prisma.resident.findMany({
@@ -585,12 +593,6 @@ export async function bulkDeleteResidents(
     if (!ids.length) {
       return res.status(400).json({
         message: "Select at least one resident to delete.",
-      });
-    }
-
-    if (ids.length > MAX_PAGE_SIZE) {
-      return res.status(400).json({
-        message: `A maximum of ${MAX_PAGE_SIZE} residents can be deleted at once.`,
       });
     }
 

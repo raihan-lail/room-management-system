@@ -210,6 +210,7 @@ export default function BookingApproval() {
 
   const handleSearchChange = (value) => {
     setSearch(value);
+    setSelectedRequestIds([]);
     setCurrentPage(1);
   };
 
@@ -294,12 +295,12 @@ export default function BookingApproval() {
     () => new Set(selectedRequestIds),
     [selectedRequestIds],
   );
-  const allVisibleSelected =
-    pagedRequests.length > 0 &&
-    pagedRequests.every((request) => selectedRequestIdSet.has(request.id));
-  const someVisibleSelected =
-    !allVisibleSelected &&
-    pagedRequests.some((request) => selectedRequestIdSet.has(request.id));
+  const allRequestsSelected =
+    filteredRequests.length > 0 &&
+    filteredRequests.every((request) => selectedRequestIdSet.has(request.id));
+  const someRequestsSelected =
+    !allRequestsSelected &&
+    filteredRequests.some((request) => selectedRequestIdSet.has(request.id));
 
   const toggleRequestSelection = (id) => {
     setSelectedRequestIds((previous) =>
@@ -309,16 +310,12 @@ export default function BookingApproval() {
     );
   };
 
-  const toggleAllVisibleRequests = () => {
-    if (allVisibleSelected) {
-      setSelectedRequestIds((previous) =>
-        previous.filter((id) => !pagedRequests.some((request) => request.id === id)),
-      );
+  const toggleAllRequests = () => {
+    if (allRequestsSelected) {
+      setSelectedRequestIds([]);
       return;
     }
-    setSelectedRequestIds((previous) => [
-      ...new Set([...previous, ...pagedRequests.map((request) => request.id)]),
-    ]);
+    setSelectedRequestIds(filteredRequests.map((request) => request.id));
   };
 
   const handleBulkRejectSubmit = async (event) => {
@@ -412,12 +409,12 @@ export default function BookingApproval() {
                       <input
                         type="checkbox"
                         className="table-checkbox"
-                        aria-label="Select all booking requests on this page"
-                        checked={allVisibleSelected}
-                        disabled={isLoading || pagedRequests.length === 0 || isBulkReviewing || Boolean(busyId)}
-                        onChange={toggleAllVisibleRequests}
+                        aria-label="Select all booking requests"
+                        checked={allRequestsSelected}
+                        disabled={isLoading || filteredRequests.length === 0 || isBulkReviewing || Boolean(busyId)}
+                        onChange={toggleAllRequests}
                         ref={(element) => {
-                          if (element) element.indeterminate = someVisibleSelected;
+                          if (element) element.indeterminate = someRequestsSelected;
                         }}
                       />
                     </th>

@@ -180,6 +180,7 @@ export default function GuestManagement() {
   const [deletingRow, setDeletingRow] = useState(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [selectedResidentIds, setSelectedResidentIds] = useState([]);
+  const [isSelectingAll, setIsSelectingAll] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [search, setSearch] = useState("");
@@ -395,7 +396,12 @@ export default function GuestManagement() {
 
       setIsBulkDeleteOpen(false);
       setSelectedResidentIds([]);
-      await loadResidents();
+
+      if (currentPage === 1) {
+        await loadResidents();
+      } else {
+        setCurrentPage(1);
+      }
     } catch (err) {
       setError(err.message || "Failed to delete residents");
     }
@@ -434,12 +440,9 @@ export default function GuestManagement() {
     () => new Set(selectedResidentIds),
     [selectedResidentIds],
   );
-  const allVisibleSelected =
-    residents.length > 0 &&
-    residents.every((resident) => selectedResidentIdSet.has(resident.id));
-  const someVisibleSelected =
-    !allVisibleSelected &&
-    residents.some((resident) => selectedResidentIdSet.has(resident.id));
+  const allResidentsSelected =
+    pagination.total > 0 && selectedResidentIds.length === pagination.total;
+  const someResidentsSelected = selectedResidentIds.length > 0 && !allResidentsSelected;
 
   const toggleResidentSelection = (id) => {
     setSelectedResidentIds((prev) =>
@@ -447,17 +450,28 @@ export default function GuestManagement() {
     );
   };
 
-  const toggleAllVisibleResidents = () => {
-    if (allVisibleSelected) {
-      setSelectedResidentIds((prev) =>
-        prev.filter((id) => !residents.some((resident) => resident.id === id)),
-      );
+  const toggleAllResidents = async () => {
+    if (allResidentsSelected) {
+      setSelectedResidentIds([]);
       return;
     }
 
-    setSelectedResidentIds((prev) => [
-      ...new Set([...prev, ...residents.map((resident) => resident.id)]),
-    ]);
+    setIsSelectingAll(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams({
+        idsOnly: "true",
+        search: search.trim(),
+      });
+      const response = await apiRequest(`/api/resident?${params.toString()}`);
+
+      setSelectedResidentIds(Array.isArray(response?.ids) ? response.ids : []);
+    } catch (err) {
+      setError(err.message || "Failed to select all residents");
+    } finally {
+      setIsSelectingAll(false);
+    }
   };
 
   const handleSearchChange = (value) => {
@@ -545,13 +559,13 @@ export default function GuestManagement() {
                       <input
                         type="checkbox"
                         className="table-checkbox"
-                        aria-label="Select all residents on this page"
-                        checked={allVisibleSelected}
-                        disabled={isLoading || residents.length === 0}
-                        onChange={toggleAllVisibleResidents}
+                        aria-label="Select all residents"
+                        checked={allResidentsSelected}
+                        disabled={isLoading || pagination.total === 0 || isSelectingAll}
+                        onChange={toggleAllResidents}
                         ref={(element) => {
                           if (element) {
-                            element.indeterminate = someVisibleSelected;
+                            element.indeterminate = someResidentsSelected;
                           }
                         }}
                       />
