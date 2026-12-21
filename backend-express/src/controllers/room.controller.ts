@@ -158,6 +158,15 @@ export async function listRooms(req: AuthRequest, res: Response) {
         : {}),
     };
 
+    if (req.query.idsOnly === "true") {
+      const rooms = await prisma.room.findMany({
+        where,
+        select: { id: true },
+      });
+
+      return res.json({ ids: rooms.map((room) => room.id) });
+    }
+
     const [rooms, total] = await prisma.$transaction([
       prisma.room.findMany({
         where,

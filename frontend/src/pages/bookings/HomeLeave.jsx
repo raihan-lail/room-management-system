@@ -42,6 +42,7 @@ export default function HomeLeave() {
   const [startedAtTo, setStartedAtTo] = useState("");
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [selectedHomeLeaveIds, setSelectedHomeLeaveIds] = useState([]);
+  const [isSelectingAll, setIsSelectingAll] = useState(false);
   const [deletingHomeLeave, setDeletingHomeLeave] = useState(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -103,12 +104,31 @@ export default function HomeLeave() {
     setSelectedHomeLeaveIds((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]);
   };
 
-  const toggleAllVisibleHomeLeaves = () => {
-    if (allVisibleSelected) {
-      setSelectedHomeLeaveIds((previous) => previous.filter((id) => !sortedHomeLeaves.some((leave) => leave.id === id)));
+  const toggleAllHomeLeaves = async () => {
+    if (allHomeLeavesSelected) {
+      setSelectedHomeLeaveIds([]);
       return;
     }
-    setSelectedHomeLeaveIds((previous) => [...new Set([...previous, ...sortedHomeLeaves.map((leave) => leave.id)])]);
+
+    setIsSelectingAll(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams({ idsOnly: "true" });
+
+      if (search.trim()) params.set("search", search.trim());
+      if (statusFilter) params.set("status", statusFilter);
+      if (startedAtFrom) params.set("startedAtFrom", startedAtFrom);
+      if (startedAtTo) params.set("startedAtTo", startedAtTo);
+
+      const response = await apiRequest(`/api/booking/home-leaves?${params.toString()}`);
+
+      setSelectedHomeLeaveIds(Array.isArray(response?.ids) ? response.ids : []);
+    } catch (err) {
+      setError(err.message || "Failed to select all home leaves.");
+    } finally {
+      setIsSelectingAll(false);
+    }
   };
 
   const deleteHomeLeave = async (ids, isBulk = false) => {
@@ -122,7 +142,11 @@ export default function HomeLeave() {
       setIsBulkDeleteOpen(false);
       setSelectedHomeLeaveIds([]);
       setActionSuccess(`${ids.length} home leave${ids.length === 1 ? "" : "s"} deleted.`);
-      await loadHomeLeaves();
+      if (isBulk && currentPage > 1) {
+        setCurrentPage(1);
+      } else {
+        await loadHomeLeaves();
+      }
     } catch (err) {
       setActionError(err.message || "Failed to delete home leaves.");
     } 
@@ -215,8 +239,8 @@ export default function HomeLeave() {
     });
   })();
 
-  const allVisibleSelected = sortedHomeLeaves.length > 0 && sortedHomeLeaves.every((leave) => selectedHomeLeaveIdSet.has(leave.id));
-  const someVisibleSelected = !allVisibleSelected && sortedHomeLeaves.some((leave) => selectedHomeLeaveIdSet.has(leave.id));
+  const allHomeLeavesSelected = pagination.total > 0 && selectedHomeLeaveIds.length === pagination.total;
+  const someHomeLeavesSelected = selectedHomeLeaveIds.length > 0 && !allHomeLeavesSelected;
 
   const safePage = Math.min(currentPage, pagination.totalPages);
 
@@ -310,7 +334,7 @@ export default function HomeLeave() {
             <table className="office-table">
               <thead>
                 <tr>
-                  {canDeleteHomeLeaves && <th className="table-col-check"><input type="checkbox" className="table-checkbox" aria-label="Select all home leaves on this page" checked={allVisibleSelected} disabled={isLoading || sortedHomeLeaves.length === 0} onChange={toggleAllVisibleHomeLeaves} ref={(element) => { if (element) element.indeterminate = someVisibleSelected; }} /></th>}
+                  {canDeleteHomeLeaves && <th className="table-col-check"><input type="checkbox" className="table-checkbox" aria-label="Select all home leaves" checked={allHomeLeavesSelected} disabled={isLoading || pagination.total === 0 || isSelectingAll} onChange={toggleAllHomeLeaves} ref={(element) => { if (element) element.indeterminate = someHomeLeavesSelected; }} /></th>}
                   <th className="table-col-no">No</th>
                   <th>
                     <button

@@ -141,6 +141,7 @@ export default function RoomManagement() {
   const [editingRow, setEditingRow] = useState(null);
   const [deletingRow, setDeletingRow] = useState(null);
   const [selectedRoomIds, setSelectedRoomIds] = useState([]);
+  const [isSelectingAll, setIsSelectingAll] = useState(false);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [expandedRooms, setExpandedRooms] = useState([]);
   const [selectedBed, setSelectedBed] = useState(null);
@@ -452,10 +453,10 @@ export default function RoomManagement() {
       setIsBulkDeleteOpen(false);
       setSelectedRoomIds([]);
 
-      if (deletedCount === roomList.length && currentPage > 1) {
-        setCurrentPage((page) => page - 1);
-      } else {
+      if (currentPage === 1) {
         await loadRooms();
+      } else {
+        setCurrentPage(1);
       }
       if (failedCount) {
         setError(
@@ -591,12 +592,9 @@ export default function RoomManagement() {
     () => new Set(selectedRoomIds),
     [selectedRoomIds],
   );
-  const allVisibleRoomsSelected =
-    sortedRooms.length > 0 &&
-    sortedRooms.every((room) => selectedRoomIdSet.has(room.id));
-  const someVisibleRoomsSelected =
-    !allVisibleRoomsSelected &&
-    sortedRooms.some((room) => selectedRoomIdSet.has(room.id));
+  const allRoomsSelected =
+    pagination.total > 0 && selectedRoomIds.length === pagination.total;
+  const someRoomsSelected = selectedRoomIds.length > 0 && !allRoomsSelected;
 
   const toggleRoomSelection = (id) => {
     setSelectedRoomIds((previous) =>
@@ -606,16 +604,32 @@ export default function RoomManagement() {
     );
   };
 
-  const toggleAllVisibleRooms = () => {
-    if (allVisibleRoomsSelected) {
-      setSelectedRoomIds((previous) =>
-        previous.filter((id) => !sortedRooms.some((room) => room.id === id)),
-      );
+  const toggleAllRooms = async () => {
+    if (allRoomsSelected) {
+      setSelectedRoomIds([]);
       return;
     }
-    setSelectedRoomIds((previous) => [
-      ...new Set([...previous, ...sortedRooms.map((room) => room.id)]),
-    ]);
+
+    setIsSelectingAll(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams({
+        idsOnly: "true",
+        search: search.trim(),
+      });
+
+      if (filterLocationId) params.set("locationId", filterLocationId);
+      if (filterFloorId) params.set("floorId", filterFloorId);
+
+      const response = await apiRequest(`/api/rooms?${params.toString()}`);
+
+      setSelectedRoomIds(Array.isArray(response?.ids) ? response.ids : []);
+    } catch (err) {
+      setError(err.message || "Failed to select all rooms.");
+    } finally {
+      setIsSelectingAll(false);
+    }
   };
 
   // Sorting applies to the current server-returned bed page.
@@ -912,12 +926,12 @@ export default function RoomManagement() {
                       <input
                         type="checkbox"
                         className="table-checkbox"
-                        aria-label="Select all rooms on this page"
-                        checked={allVisibleRoomsSelected}
-                        disabled={loading || sortedRooms.length === 0 || saving}
-                        onChange={toggleAllVisibleRooms}
+                        aria-label="Select all rooms"
+                        checked={allRoomsSelected}
+                        disabled={loading || pagination.total === 0 || saving || isSelectingAll}
+                        onChange={toggleAllRooms}
                         ref={(element) => {
-                          if (element) element.indeterminate = someVisibleRoomsSelected;
+                          if (element) element.indeterminate = someRoomsSelected;
                         }}
                       />
                     </th>
