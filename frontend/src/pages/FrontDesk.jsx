@@ -341,6 +341,7 @@ export default function FrontDesk() {
               gender: booking.resident?.gender ?? "",
               country: booking.resident?.nationality ?? "",
               dept: booking.resident?.department ?? "",
+              company: booking.resident?.company ?? "",
               meal_type: booking.resident?.mealType ?? "",
             },
             booked_at: booking.createdAt?.slice(0, 10) ?? "",
@@ -1284,7 +1285,7 @@ export default function FrontDesk() {
                           className="table-sort"
                           onClick={() => handleSort("dept")}
                         >
-                          Department
+                          Company
                           <i
                             className="bi bi-sort-alpha-down"
                             aria-hidden="true"
@@ -1448,7 +1449,7 @@ export default function FrontDesk() {
 
                           <td>{booking.guest?.country || "-"}</td>
 
-                          <td>{booking.guest?.dept || "-"}</td>
+                          <td>{booking.guest?.company || "-"}</td>
 
                           <td>{booking.guest?.meal_type || "-"}</td>
 
