@@ -3,6 +3,7 @@ import MainLayout from "../../components/MainLayout";
 import TableRowActions from "../../components/TableRowActions";
 import AddModal from "../../components/modals/AddModal";
 import ConfirmModal from "../../components/modals/ConfirmModal";
+import ImportModal from "../../components/modals/ImportModal";
 import { buildRoomAllocationSchema } from "../../components/modals/addFormSchemas";
 import FlexibleButton from "../../components/FlexibleButtons";
 import useAuth from "../../contexts/useAuth";
@@ -65,6 +66,7 @@ export default function RoomAllocation() {
   const [error, setError] = useState("");
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
   const [deletingRow, setDeletingRow] = useState(null);
 
@@ -226,6 +228,14 @@ export default function RoomAllocation() {
     }
   };
 
+  const handleAllocationsImported = useCallback(async () => {
+    setCurrentPage(1);
+
+    if (currentPage === 1) {
+      await loadAllocations();
+    }
+  }, [currentPage, loadAllocations]);
+
   const handleSearchChange = (value) => {
     setSearch(value);
     setCurrentPage(1);
@@ -314,6 +324,16 @@ export default function RoomAllocation() {
             >
               <i className="bi bi-plus-lg" aria-hidden="true" />
               Create New Allocation
+            </FlexibleButton>
+
+            <FlexibleButton
+              permission="room-allocations.create"
+              className="btn btn-neutral"
+              onClick={() => setIsImportModalOpen(true)}
+              disabled={saving}
+            >
+              <i className="bi bi-file-earmark-excel" aria-hidden="true" />
+              Bulk Import
             </FlexibleButton>
           </div>
         </div>
@@ -463,6 +483,29 @@ export default function RoomAllocation() {
           schema={allocationSchema}
           onClose={() => setIsAddModalOpen(false)}
           onSubmit={handleAddAllocation}
+        />
+      )}
+
+      {isImportModalOpen && (
+        <ImportModal
+          title="Bulk Import Room Allocations"
+          templatePath="/excel/room_allocation_template.xlsx"
+          templateHint="Download the template, add your room allocations, then upload the completed .xlsx file."
+          requiredFields={[
+            "Site",
+            "Location",
+            "Floor",
+            "Room Name",
+            "Allocation Purpose",
+          ]}
+          optionalFields={["Allocation Description", "Notes"]}
+          endpoint="/api/room-allocation/import"
+          entityLabel="Allocations"
+          successMessage={(result) =>
+            `${result.importedAllocations ?? 0} allocation(s) imported successfully.`
+          }
+          onClose={() => setIsImportModalOpen(false)}
+          onImported={handleAllocationsImported}
         />
       )}
 
