@@ -719,9 +719,9 @@ export default function BookingTableView() {
                     <button
                       type="button"
                       className="table-sort"
-                      onClick={() => handleSort("department")}
+                      onClick={() => handleSort("company")}
                     >
-                      Department
+                      Company
                       <i className="bi bi-sort-alpha-down" aria-hidden="true" />
                     </button>
                   </th>
@@ -838,7 +838,7 @@ export default function BookingTableView() {
 
                       <td>{booking.resident?.nationality || "-"}</td>
 
-                      <td>{booking.resident?.department || "-"}</td>
+                      <td>{booking.resident?.company || "-"}</td>
 
                       <td>
                         {MEAL_TYPE_LABELS[booking.resident?.mealType] ??

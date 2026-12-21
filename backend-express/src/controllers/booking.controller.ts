@@ -299,6 +299,7 @@ const BOOKING_SORT_KEYS = new Set([
   "guest",
   "gender",
   "country",
+  "company",
   "department",
   "meal_type",
   "booked_at",
@@ -328,8 +329,8 @@ function getBookingOrderBy(
       return [{ resident: { gender: sortOrder } }, tieBreaker];
     case "country":
       return [{ resident: { nationality: sortOrder } }, tieBreaker];
-    case "department":
-      return [{ resident: { department: sortOrder } }, tieBreaker];
+    case "company":
+      return [{ resident: { company: sortOrder } }, tieBreaker];
     case "meal_type":
       return [{ resident: { mealType: sortOrder } }, tieBreaker];
     case "booked_at":
