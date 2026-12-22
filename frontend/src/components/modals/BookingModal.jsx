@@ -22,8 +22,8 @@ const BOOKING_FIELDS = [
     options: BOOKING_STATUSES,
     defaultValue: "IN_REQUEST",
   },
-  { name: "started_at", label: "Start Date", type: "date", required: true },
-  { name: "ended_at", label: "End Date", type: "date", required: true },
+  { name: "started_at", label: "Booking Start Date", type: "date", required: true },
+  { name: "ended_at", label: "Booking End Date", type: "date", required: true },
   {
     name: "notes",
     label: "Notes",

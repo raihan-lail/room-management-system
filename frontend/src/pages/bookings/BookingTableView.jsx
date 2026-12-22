@@ -775,7 +775,7 @@ export default function BookingTableView() {
                       className="table-sort"
                       onClick={() => handleSort("started_at")}
                     >
-                      Start Date
+                      Booking Start Date
                       <i className="bi bi-sort-alpha-down" aria-hidden="true" />
                     </button>
                   </th>
@@ -785,7 +785,7 @@ export default function BookingTableView() {
                       className="table-sort"
                       onClick={() => handleSort("ended_at")}
                     >
-                      End Date
+                      Booking End Date
                       <i className="bi bi-sort-alpha-down" aria-hidden="true" />
                     </button>
                   </th>
