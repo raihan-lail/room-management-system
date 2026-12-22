@@ -1431,19 +1431,7 @@ export default function FrontDesk() {
                         </button>
                       </th>
 
-                      <th>
-                        <button
-                          type="button"
-                          className="table-sort"
-                          onClick={() => handleSort("meal_type")}
-                        >
-                          Meal Type
-                          <i
-                            className="bi bi-sort-alpha-down"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </th>
+                     
 
                       <th>Created At</th>
 
@@ -1453,7 +1441,7 @@ export default function FrontDesk() {
                           className="table-sort"
                           onClick={() => handleSort("started_at")}
                         >
-                          Start Date
+                          Booking Start Date
                           <i
                             className="bi bi-sort-alpha-down"
                             aria-hidden="true"
@@ -1467,7 +1455,7 @@ export default function FrontDesk() {
                           className="table-sort"
                           onClick={() => handleSort("ended_at")}
                         >
-                          End Date
+                         Booking End Date
                           <i
                             className="bi bi-sort-alpha-down"
                             aria-hidden="true"
@@ -1589,7 +1577,7 @@ export default function FrontDesk() {
 
                           <td>{booking.guest?.company || "-"}</td>
 
-                          <td>{booking.guest?.meal_type || "-"}</td>
+                          
 
                           <td>{booking.booked_at || "-"}</td>
 

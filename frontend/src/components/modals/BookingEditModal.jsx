@@ -78,7 +78,7 @@ export default function BookingEditModal({ booking, onClose, onUpdated }) {
       return;
     }
     if (values.startedAt >= values.endedAt) {
-      setError("The end date must be after the start date.");
+      setError("The end date must be after the booking start date.");
       return;
     }
 

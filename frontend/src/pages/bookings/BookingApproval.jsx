@@ -18,7 +18,7 @@ const TYPE_LABELS = {
 const FIELD_LABELS = {
   residentId: "Resident",
   bedId: "Bed",
-  startedAt: "Start date",
+  startedAt: "Booking Start date",
   endedAt: "End date",
   notes: "Notes",
   operation: "Operation",
