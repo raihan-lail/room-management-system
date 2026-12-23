@@ -164,6 +164,33 @@ function formatVisibleDate(date) {
   });
 }
 
+function clampMovePreview(container, left, top, width) {
+  if (!container) return { left, top, width };
+
+  const rect = container.getBoundingClientRect();
+  const clampedWidth = Math.min(width, rect.width);
+  const maxLeft = Math.max(rect.left, rect.left + rect.width - clampedWidth);
+  const maxTop = Math.max(rect.top, rect.top + rect.height - 38);
+
+  return {
+    left: Math.max(rect.left, Math.min(left, maxLeft)),
+    top: Math.max(rect.top, Math.min(top, maxTop)),
+    width: clampedWidth,
+  };
+}
+
+function getDateMarkerLeft(dateStr, rangeStart, dateCount) {
+  if (!dateStr || dateCount === 0) return null;
+
+  const index = dayCount(rangeStart, dateStr);
+
+  if (!Number.isFinite(index) || index < 0 || index >= dateCount) {
+    return null;
+  }
+
+  return index * DAY_WIDTH;
+}
+
 function bookingOverlaps(
   windowStart,
   windowEnd,
@@ -204,6 +231,11 @@ function toCalendarBooking(booking) {
   const resident = booking?.resident;
   const plannedEnd = String(booking?.endedAt ?? "").slice(0, 10);
   const checkedOutAt = booking?.checkedOutAt ? String(booking.checkedOutAt).slice(0, 10) : "";
+  const homeLeaves = Array.isArray(booking?.homeLeaves) ? booking.homeLeaves : [];
+  const activeHomeLeave =
+    homeLeaves.find((leave) =>
+      ["ACTIVE", "UPCOMING"].includes(String(leave?.status).toUpperCase())
+    ) ?? homeLeaves[0] ?? null;
   const activeStay = ["IN_HOUSE", "OVERDUE"].includes(booking?.status);
   const overdue = (activeStay || booking?.status === "CHECKED_OUT") && plannedEnd < (checkedOutAt || todayString)
     ? Math.max(1, dayCount(plannedEnd, checkedOutAt || todayString) + 1)
@@ -248,6 +280,9 @@ function toCalendarBooking(booking) {
      */
     planned_ended_at: addDays(calendarEnd, 1),
     display_ended_at: checkedOutAt || (isOverdue ? todayString : plannedEnd),
+    home_leave_started_at: activeHomeLeave?.startedAt
+      ? String(activeHomeLeave.startedAt).slice(0, 10)
+      : "",
   };
 }
 
@@ -418,10 +453,10 @@ export default function CalendarView() {
       groups.push({
         key,
         count: 1,
-        label: date.toLocaleDateString("en-US", {
+        label: `${date.toLocaleDateString("en-US", {
           month: "long",
           timeZone: "UTC",
-        }),
+        })} (${date.getUTCFullYear()})`,
       });
     });
 
@@ -1215,11 +1250,16 @@ export default function CalendarView() {
         const row = target?.closest("[data-bed-id]");
         if (row) move.destinationBedId = row.dataset.bedId;
         move.dayOffset = Math.round((event.clientX - move.startX) / DAY_WIDTH);
+        const preview = clampMovePreview(
+          calendarRef.current,
+          event.clientX - move.grabOffsetX,
+          event.clientY - move.grabOffsetY,
+          move.width
+        );
         setBookingMovePreview((previous) => previous
           ? {
               ...previous,
-              left: event.clientX - move.grabOffsetX,
-              top: event.clientY - move.grabOffsetY,
+              ...preview,
             }
           : previous);
         return;
@@ -1439,9 +1479,12 @@ export default function CalendarView() {
     };
     setBookingMovePreview({
       booking,
-      width: rect.width,
-      left: rect.left,
-      top: rect.top,
+      ...clampMovePreview(
+        calendarRef.current,
+        rect.left,
+        rect.top,
+        rect.width
+      ),
     });
   };
 
@@ -1792,6 +1835,77 @@ export default function CalendarView() {
                 homeLeaveBooking,
                 "Unknown resident"
               );
+              const homeLeaveCheckInDate = homeLeaveBooking?.started_at || "";
+              const homeLeaveStartDate = homeLeaveBooking?.home_leave_started_at || "";
+              const homeLeaveCheckInMarkerLeft = getDateMarkerLeft(
+                homeLeaveCheckInDate,
+                rangeStart,
+                dates.length
+              );
+              const homeLeaveStartMarkerLeft = getDateMarkerLeft(
+                homeLeaveStartDate,
+                rangeStart,
+                dates.length
+              );
+              const sameHomeLeaveMarker =
+                homeLeaveCheckInMarkerLeft !== null &&
+                homeLeaveCheckInMarkerLeft === homeLeaveStartMarkerLeft;
+              const inHouseHomeLeaveMarkers = roomBookings
+                .filter(
+                  (booking) =>
+                    String(booking.status).toUpperCase() === "IN_HOUSE"
+                )
+                .flatMap((booking) =>
+                  (Array.isArray(booking.homeLeaves) ? booking.homeLeaves : [])
+                    .flatMap((leave, leaveIndex) => {
+                      if (String(leave?.status).toUpperCase() === "CANCELLED") {
+                        return [];
+                      }
+
+                      const markerKey =
+                        leave?.id || `${booking.id}-${leaveIndex}`;
+                      const markers = [];
+                      const leaveStartDate = leave?.startedAt
+                        ? String(leave.startedAt).slice(0, 10)
+                        : "";
+                      const leaveStartLeft = getDateMarkerLeft(
+                        leaveStartDate,
+                        rangeStart,
+                        dates.length
+                      );
+
+                      if (leaveStartLeft !== null) {
+                        markers.push({
+                          key: `${markerKey}-out`,
+                          type: "leave",
+                          label: "LEFT FOR LEAVE",
+                          date: leaveStartDate,
+                          left: leaveStartLeft,
+                        });
+                      }
+
+                      const returnedDate = leave?.returnedAt
+                        ? String(leave.returnedAt).slice(0, 10)
+                        : "";
+                      const returnedLeft = getDateMarkerLeft(
+                        returnedDate,
+                        rangeStart,
+                        dates.length
+                      );
+
+                      if (returnedLeft !== null) {
+                        markers.push({
+                          key: `${markerKey}-in`,
+                          type: "return",
+                          label: "RETURNED",
+                          date: returnedDate,
+                          left: returnedLeft,
+                        });
+                      }
+
+                      return markers;
+                    })
+                );
 
               const groupName = `${bed.room?.floor?.location?.name ?? "Unassigned location"} · ${bed.room?.floor?.name ?? "Unassigned floor"}`;
               const allocation = bed.room?.allocation;
@@ -1908,13 +2022,35 @@ export default function CalendarView() {
                           left: 0,
                           width: dates.length * DAY_WIDTH,
                         }}
-                        title={`Home leave · ${homeLeaveResident}`}
-                        aria-label={`Home leave: ${homeLeaveResident}`}
+                        title={`Home leave · ${homeLeaveResident}${homeLeaveCheckInDate ? ` · Checked in ${homeLeaveCheckInDate}` : ""}${homeLeaveStartDate ? ` · Leave started ${homeLeaveStartDate}` : ""}`}
+                        aria-label={`Home leave: ${homeLeaveResident}${homeLeaveCheckInDate ? `, checked in ${homeLeaveCheckInDate}` : ""}${homeLeaveStartDate ? `, leave started ${homeLeaveStartDate}` : ""}`}
                       >
                         <div className="booking-home-leave__label">
                           <div className="booking-block__name">{homeLeaveResident}</div>
                           <div className="booking-block__status">HOME LEAVE</div>
                         </div>
+                      </div>
+                    )}
+
+                    {homeLeaveBooking && homeLeaveCheckInMarkerLeft !== null && (
+                      <div
+                        className={`calendar-home-leave-marker calendar-home-leave-marker--checkin${sameHomeLeaveMarker ? " calendar-home-leave-marker--combined" : ""}`}
+                        style={{ left: Math.max(0, Math.min(homeLeaveCheckInMarkerLeft - 31, dates.length * DAY_WIDTH - 64)) }}
+                        title={`${sameHomeLeaveMarker ? "Checked in and leave started" : "Checked in"} · ${homeLeaveCheckInDate}`}
+                      >
+                        <span>{sameHomeLeaveMarker ? "CHECK IN + OUT" : "CHECK IN"}</span>
+                        <small>{homeLeaveCheckInDate}</small>
+                      </div>
+                    )}
+
+                    {homeLeaveBooking && homeLeaveStartMarkerLeft !== null && !sameHomeLeaveMarker && (
+                      <div
+                        className="calendar-home-leave-marker calendar-home-leave-marker--leave"
+                        style={{ left: Math.max(0, Math.min(homeLeaveStartMarkerLeft - 31, dates.length * DAY_WIDTH - 64)) }}
+                        title={`Leave started · ${homeLeaveStartDate}`}
+                      >
+                        <span>LEFT FOR LEAVE</span>
+                        <small>{homeLeaveStartDate}</small>
                       </div>
                     )}
 
@@ -1977,6 +2113,18 @@ export default function CalendarView() {
                         );
                       }
                     )}
+
+                    {inHouseHomeLeaveMarkers.map((marker) => (
+                      <div
+                        key={marker.key}
+                        className={`calendar-home-leave-marker calendar-home-leave-marker--${marker.type} calendar-home-leave-marker--in-house`}
+                        style={{ left: Math.max(0, Math.min(marker.left - 31, dates.length * DAY_WIDTH - 64)) }}
+                        title={`${marker.label === "RETURNED" ? "Returned" : "Left for leave"} · ${marker.date}`}
+                      >
+                        {marker.label}
+                        <small>{marker.date}</small>
+                      </div>
+                    ))}
 
                   </div>
 
