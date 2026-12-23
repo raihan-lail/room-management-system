@@ -4148,6 +4148,68 @@ textarea,
   box-sizing: border-box;
 }
 
+.calendar-home-leave-marker {
+  position: absolute;
+  top: 7px;
+
+  z-index: 8;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+
+  width: 64px;
+  min-height: 21px;
+  padding: 2px 5px;
+
+  border: 1px solid currentColor;
+  border-radius: 4px;
+
+  font-size: 7px;
+  font-weight: 800;
+  line-height: 8px;
+  letter-spacing: 0.15px;
+
+  box-sizing: border-box;
+
+  pointer-events: none;
+}
+
+.calendar-home-leave-marker small {
+  color: inherit;
+  font-size: 7px;
+  font-weight: 600;
+  line-height: 8px;
+}
+
+.calendar-home-leave-marker--checkin,
+.calendar-home-leave-marker--return {
+  background: var(--status-checked_out-bg);
+  color: var(--status-checked_out-fg);
+  border-color: var(--status-home_leave-border);
+}
+
+.calendar-home-leave-marker--leave {
+  background: var(--status-checked_out-bg);
+  color: var(--status-checked_out-fg);
+  border-color: var(--status-home_leave-border);
+}
+
+.calendar-home-leave-marker--combined {
+  width: 76px;
+}
+
+.calendar-home-leave-marker--in-house {
+  background: var(--status-in_house-bg);
+  color: var(--status-in_house-fg);
+
+  border-color: var(--status-in_house-border);
+
+  padding: 2px 5px;
+}
+
 .booking-home-leave::before {
   background: var(--status-home_leave-border);
 }

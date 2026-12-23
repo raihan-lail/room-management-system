@@ -72,10 +72,13 @@ export default function RoomAllocation() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
   const [deletingRow, setDeletingRow] = useState(null);
+  const [selectedAllocationIds, setSelectedAllocationIds] = useState([]);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
 
   const loadAllocations = useCallback(async () => {
     setLoading(true);
     setError("");
+    setSelectedAllocationIds([]);
 
     try {
       const params = new URLSearchParams({
@@ -282,6 +285,43 @@ export default function RoomAllocation() {
     }
   };
 
+  const handleBulkDeleteAllocations = async () => {
+    if (!selectedAllocationIds.length) return;
+
+    const ids = [...selectedAllocationIds];
+    setSaving(true);
+    setError("");
+    try {
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          apiRequest(`/api/room-allocation/${id}`, { method: "DELETE" }),
+        ),
+      );
+      const deletedCount = results.filter(
+        (result) => result.status === "fulfilled",
+      ).length;
+      const failedCount = results.length - deletedCount;
+      const firstFailure = results.find((result) => result.status === "rejected");
+
+      setIsBulkDeleteOpen(false);
+      setSelectedAllocationIds([]);
+      if (deletedCount === allocationList.length && currentPage > 1) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        await loadAllocations();
+      }
+      if (failedCount) {
+        setError(
+          `${deletedCount} allocation${deletedCount === 1 ? "" : "s"} deleted; ${failedCount} could not be deleted. ${firstFailure?.reason?.message || "Refresh the list and retry."}`,
+        );
+      }
+    } catch (err) {
+      setError(err.message || "Failed to delete selected allocations.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAllocationsImported = useCallback(async () => {
     setCurrentPage(1);
 
@@ -292,6 +332,7 @@ export default function RoomAllocation() {
 
   const handleLocationFilterChange = (value) => {
     setFilterLocationId(value);
+    setSelectedAllocationIds([]);
 
     // Drop a floor filter that no longer belongs to the selected location.
     if (value) {
@@ -310,11 +351,13 @@ export default function RoomAllocation() {
 
   const handleFloorFilterChange = (value) => {
     setFilterFloorId(value);
+    setSelectedAllocationIds([]);
     setCurrentPage(1);
   };
 
   const handleSearchChange = (value) => {
     setSearch(value);
+    setSelectedAllocationIds([]);
     setCurrentPage(1);
   };
 
@@ -352,6 +395,46 @@ export default function RoomAllocation() {
       return sortConfig.direction === "asc" ? result : -result;
     });
   }, [allocationList, sortConfig]);
+
+  const selectedAllocationIdSet = useMemo(
+    () => new Set(selectedAllocationIds),
+    [selectedAllocationIds],
+  );
+  const allVisibleAllocationsSelected =
+    sortedAllocations.length > 0 &&
+    sortedAllocations.every((allocation) =>
+      selectedAllocationIdSet.has(allocation.id),
+    );
+  const someVisibleAllocationsSelected =
+    !allVisibleAllocationsSelected &&
+    sortedAllocations.some((allocation) =>
+      selectedAllocationIdSet.has(allocation.id),
+    );
+
+  const toggleAllocationSelection = (id) => {
+    setSelectedAllocationIds((previous) =>
+      previous.includes(id)
+        ? previous.filter((selectedId) => selectedId !== id)
+        : [...previous, id],
+    );
+  };
+
+  const toggleAllVisibleAllocations = () => {
+    if (allVisibleAllocationsSelected) {
+      setSelectedAllocationIds((previous) =>
+        previous.filter(
+          (id) => !sortedAllocations.some((allocation) => allocation.id === id),
+        ),
+      );
+      return;
+    }
+    setSelectedAllocationIds((previous) => [
+      ...new Set([
+        ...previous,
+        ...sortedAllocations.map((allocation) => allocation.id),
+      ]),
+    ]);
+  };
 
   const startRow =
     pagination.total === 0
@@ -431,6 +514,17 @@ export default function RoomAllocation() {
           </div>
 
           <div className="bookings-toolbar__actions">
+            {selectedAllocationIds.length > 0 && (
+              <FlexibleButton
+                permission="room-allocations.create"
+                className="btn btn-danger"
+                onClick={() => setIsBulkDeleteOpen(true)}
+                disabled={saving || loading}
+              >
+                <i className="bi bi-trash" aria-hidden="true" />
+                Delete Selected ({selectedAllocationIds.length})
+              </FlexibleButton>
+            )}
             <FlexibleButton
               permission="room-allocations.create"
               className="btn btn-primary"
@@ -465,6 +559,21 @@ export default function RoomAllocation() {
             <table className="office-table">
               <thead>
                 <tr>
+                  {canManage && (
+                    <th className="table-col-check">
+                      <input
+                        type="checkbox"
+                        className="table-checkbox"
+                        aria-label="Select all room allocations on this page"
+                        checked={allVisibleAllocationsSelected}
+                        disabled={loading || saving || sortedAllocations.length === 0}
+                        onChange={toggleAllVisibleAllocations}
+                        ref={(element) => {
+                          if (element) element.indeterminate = someVisibleAllocationsSelected;
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="table-col-no">No</th>
                   <th>
                     <button
@@ -497,19 +606,31 @@ export default function RoomAllocation() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="muted">
+                    <td colSpan={canManage ? 7 : 6} className="muted">
                       Loading room allocations...
                     </td>
                   </tr>
                 ) : sortedAllocations.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="muted">
+                    <td colSpan={canManage ? 7 : 6} className="muted">
                       No room allocation found.
                     </td>
                   </tr>
                 ) : (
                   sortedAllocations.map((allocation, index) => (
                     <tr key={allocation.id}>
+                      {canManage && (
+                        <td className="table-col-check">
+                          <input
+                            type="checkbox"
+                            className="table-checkbox"
+                            aria-label={`Select allocation for room ${allocation.room?.name || ""}`}
+                            checked={selectedAllocationIdSet.has(allocation.id)}
+                            disabled={saving || loading}
+                            onChange={() => toggleAllocationSelection(allocation.id)}
+                          />
+                        </td>
+                      )}
                       <td className="table-col-no">{startRow + index}</td>
 
                       <td>
@@ -553,6 +674,7 @@ export default function RoomAllocation() {
                 value={pageSize}
                 onChange={(size) => {
                   setPageSize(size);
+                  setSelectedAllocationIds([]);
                   setCurrentPage(1);
                 }}
               />
@@ -561,9 +683,10 @@ export default function RoomAllocation() {
                 type="button"
                 className="btn btn-neutral"
                 disabled={loading || currentPage <= 1}
-                onClick={() =>
-                  setCurrentPage((page) => Math.max(1, page - 1))
-                }
+                onClick={() => {
+                  setSelectedAllocationIds([]);
+                  setCurrentPage((page) => Math.max(1, page - 1));
+                }}
               >
                 <i className="bi bi-chevron-left" aria-hidden="true" />
                 Prev
@@ -579,11 +702,12 @@ export default function RoomAllocation() {
                 disabled={
                   loading || currentPage >= pagination.totalPages
                 }
-                onClick={() =>
+                onClick={() => {
+                  setSelectedAllocationIds([]);
                   setCurrentPage((page) =>
                     Math.min(pagination.totalPages, page + 1)
-                  )
-                }
+                  );
+                }}
               >
                 Next
                 <i className="bi bi-chevron-right" aria-hidden="true" />
@@ -642,6 +766,17 @@ export default function RoomAllocation() {
           danger
           onClose={() => !saving && setDeletingRow(null)}
           onConfirm={handleDeleteAllocation}
+        />
+      )}
+
+      {isBulkDeleteOpen && (
+        <ConfirmModal
+          title="Delete selected allocations"
+          message={`Permanently delete ${selectedAllocationIds.length} selected room allocations? This cannot be undone.`}
+          confirmLabel={saving ? "Deleting..." : "Delete Allocations"}
+          danger
+          onClose={() => !saving && setIsBulkDeleteOpen(false)}
+          onConfirm={handleBulkDeleteAllocations}
         />
       )}
     </MainLayout>
