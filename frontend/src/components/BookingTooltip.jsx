@@ -108,79 +108,129 @@ const BookingTooltip = forwardRef(function BookingTooltip(
       </div>
 
       <div className="booking-tooltip__divider" />
-      {countdown && (
-        <div className="booking-tooltip__row">
-          <span>{countdown.slice(0, countdown.indexOf(":"))}</span>
-          <strong>{countdown.slice(countdown.indexOf(":") + 2)}</strong>
-        </div>
-      )}
-      {overdueDays > 0 && (
-        <div className="booking-tooltip__row">
-          <span>Overdue date</span>
-          <strong>{overdueDays} {overdueDays === 1 ? "day" : "days"}</strong>
-        </div>
-      )}
-      <div className="booking-tooltip__row">
-        <span>Booking ID</span>
-        <strong>{booking?.bookingNumber} </strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Room</span>
-        <strong>
-          {booking?.room} / {booking?.bed?.name}
-        </strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Gender</span>
-        <strong>{booking?.guest?.gender}</strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Country</span>
-        <strong>{booking?.guest?.country}</strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Department</span>
-        <strong>{booking?.guest?.dept}</strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Meal</span>
-        <strong>{booking?.guest?.meal_type}</strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Booked At</span>
-        <strong>{booking?.booked_at}</strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Start</span>
-        <strong>{booking?.started_at}</strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>End</span>
-        <strong>{booking?.display_ended_at || booking?.ended_at}</strong>
-      </div>
-
-      <div className="booking-tooltip__row">
-        <span>Duration</span>
-        <strong>{dayCount(booking?.started_at, booking?.planned_ended_at || booking?.ended_at)} days</strong>
-      </div>
-
-      {booking?.notes && (
+      {statusClass === "home_leave" ? (
         <>
-          <div className="booking-tooltip__divider" />
-
-          <div className="booking-tooltip__notes">
-            <span>Notes</span>
-
-            <p>{booking.notes}</p>
+         <div className="booking-tooltip__row">
+            <span>Country</span>
+            <strong>{booking?.guest?.country}</strong>
           </div>
+          <div className="booking-tooltip__row">
+            <span>Company</span>
+            <strong>{booking?.guest?.company || "-"}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Department</span>
+            <strong>{booking?.guest?.dept || "-"}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Meal</span>
+            <strong>{booking?.guest?.meal_type}</strong>
+          </div>
+          <div className="booking-tooltip__row">
+            <span>CHECK IN</span>
+            <strong>{booking?.started_at || "-"}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>CHECK OUT (Leaved at)</span>
+            <strong>{booking?.home_leave_started_at || "-"}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Booking ID</span>
+            <strong>{booking?.bookingNumber}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Room</span>
+            <strong>
+              {booking?.room} / {booking?.bed?.name}
+            </strong>
+          </div>
+        </>
+      ) : (
+        <>
+          {countdown && (
+            <div className="booking-tooltip__row">
+              <span>{countdown.slice(0, countdown.indexOf(":"))}</span>
+              <strong>{countdown.slice(countdown.indexOf(":") + 2)}</strong>
+            </div>
+          )}
+          {overdueDays > 0 && (
+            <div className="booking-tooltip__row">
+              <span>Overdue date</span>
+              <strong>{overdueDays} {overdueDays === 1 ? "day" : "days"}</strong>
+            </div>
+          )}
+          <div className="booking-tooltip__row">
+            <span>Booking ID</span>
+            <strong>{booking?.bookingNumber} </strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Room</span>
+            <strong>
+              {booking?.room} / {booking?.bed?.name}
+            </strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Gender</span>
+            <strong>{booking?.guest?.gender}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Country</span>
+            <strong>{booking?.guest?.country}</strong>
+          </div>
+          <div className="booking-tooltip__row">
+            <span>Company</span>
+            <strong>{booking?.guest?.company || "-"}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Department</span>
+            <strong>{booking?.guest?.dept || "-"}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Meal</span>
+            <strong>{booking?.guest?.meal_type}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Booked At</span>
+            <strong>{booking?.booked_at}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Start</span>
+            <strong>{booking?.started_at}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>End</span>
+            <strong>{booking?.display_ended_at || booking?.ended_at}</strong>
+          </div>
+
+          <div className="booking-tooltip__row">
+            <span>Duration</span>
+            <strong>{dayCount(booking?.started_at, booking?.planned_ended_at || booking?.ended_at)} days</strong>
+          </div>
+
+          {booking?.notes && (
+            <>
+              <div className="booking-tooltip__divider" />
+
+              <div className="booking-tooltip__notes">
+                <span>Notes</span>
+
+                <p>{booking.notes}</p>
+              </div>
+            </>
+          )}
         </>
       )}
     </div>

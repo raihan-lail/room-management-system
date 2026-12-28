@@ -950,6 +950,31 @@ export default function CalendarView() {
     );
   }, []);
 
+  const handleTooltipEnter = useCallback((booking, event) => {
+    tooltipAnchorRef.current = event.currentTarget;
+    tooltipPointerRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+    };
+    setHovered({
+      booking,
+      anchor: event.currentTarget,
+    });
+  }, []);
+
+  const handleTooltipMove = useCallback((event) => {
+    tooltipPointerRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+    };
+    updateTooltipPosition();
+  }, [updateTooltipPosition]);
+
+  const handleTooltipLeave = useCallback(() => {
+    tooltipPointerRef.current = null;
+    setHovered(null);
+  }, []);
+
   useLayoutEffect(() => {
     if (!hovered?.booking) {
       return;
@@ -1899,7 +1924,7 @@ export default function CalendarView() {
                         markers.push({
                           key: `${markerKey}-out`,
                           type: "leave",
-                          label: "LEFT FOR LEAVE",
+                          label: "CHECK OUT",
                           date: leaveStartDate,
                           left: leaveStartLeft,
                         });
@@ -2061,6 +2086,14 @@ export default function CalendarView() {
                         }}
                         title={`Home leave · ${homeLeaveResident}${homeLeaveCheckInDate ? ` · Checked in ${homeLeaveCheckInDate}` : ""}${homeLeaveStartDate ? ` · Leave started ${homeLeaveStartDate}` : ""}`}
                         aria-label={`Home leave: ${homeLeaveResident}${homeLeaveCheckInDate ? `, checked in ${homeLeaveCheckInDate}` : ""}${homeLeaveStartDate ? `, leave started ${homeLeaveStartDate}` : ""}`}
+                        onMouseEnter={(event) =>
+                          handleTooltipEnter(
+                            homeLeaveBooking,
+                            event
+                          )
+                        }
+                        onMouseMove={handleTooltipMove}
+                        onMouseLeave={handleTooltipLeave}
                       >
                         <div className="booking-home-leave__label">
                           <div className="booking-block__name">{homeLeaveResident}</div>
@@ -2086,7 +2119,7 @@ export default function CalendarView() {
                         style={{ left: Math.max(0, Math.min(homeLeaveStartMarkerLeft - 31, dates.length * DAY_WIDTH - 64)) }}
                         title={`Leave started · ${homeLeaveStartDate}`}
                       >
-                        <span>LEFT FOR LEAVE</span>
+                        <span>CHECK OUT</span>
                         <small>{homeLeaveStartDate}</small>
                       </div>
                     )}
@@ -2122,30 +2155,11 @@ export default function CalendarView() {
                               width:
                                 style.width,
                             }}
-                            onMouseEnter={(event) => {
-                              tooltipAnchorRef.current =
-                                event.currentTarget;
-                              tooltipPointerRef.current = {
-                                x: event.clientX,
-                                y: event.clientY,
-                              };
-                              setHovered({
-                                booking,
-                                anchor:
-                                  event.currentTarget,
-                              });
-                            }}
-                            onMouseMove={(event) => {
-                              tooltipPointerRef.current = {
-                                x: event.clientX,
-                                y: event.clientY,
-                              };
-                              updateTooltipPosition();
-                            }}
-                            onMouseLeave={() => {
-                              tooltipPointerRef.current = null;
-                              setHovered(null);
-                            }}
+                            onMouseEnter={(event) =>
+                              handleTooltipEnter(booking, event)
+                            }
+                            onMouseMove={handleTooltipMove}
+                            onMouseLeave={handleTooltipLeave}
                           >
 
                             <div className="booking-block__label">

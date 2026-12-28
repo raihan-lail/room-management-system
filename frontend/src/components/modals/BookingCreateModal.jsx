@@ -59,6 +59,33 @@ function getActiveFloors(location) {
   return (location?.floors ?? []).filter((floor) => floor.isActive !== false);
 }
 
+async function fetchAllResidents() {
+  const pageSize = 100;
+  const residents = [];
+  let page = 1;
+  let totalPages;
+
+  do {
+    const response = await apiRequest(
+      `/api/resident?page=${page}&pageSize=${pageSize}`,
+    );
+    const batch = Array.isArray(response?.residents) ? response.residents : [];
+
+    residents.push(...batch);
+
+    totalPages = Math.max(
+      1,
+      Number(response?.pagination?.totalPages) || 1,
+    );
+
+    if (batch.length === 0) break;
+
+    page += 1;
+  } while (page <= totalPages);
+
+  return residents;
+}
+
 function SummaryItem({ label, value }) {
   return (
     <div className="detail-grid__item">
@@ -103,21 +130,17 @@ export default function BookingCreateModal({ onClose, onCreated, initialValues, 
 
     try {
       const requests = [
-        apiRequest("/api/resident?pageSize=100"),
+        fetchAllResidents(),
         canManageResidents
           ? apiRequest("/api/site").catch(() => null)
           : Promise.resolve(null),
         apiRequest("/api/location").catch(() => null),
       ];
 
-      const [residentResponse, siteResponse, locationResponse] =
+      const [residentList, siteResponse, locationResponse] =
         await Promise.all(requests);
 
-      setResidents(
-        Array.isArray(residentResponse?.residents)
-          ? residentResponse.residents
-          : [],
-      );
+      setResidents(residentList);
 
       const siteList = Array.isArray(siteResponse?.data)
         ? siteResponse.data
