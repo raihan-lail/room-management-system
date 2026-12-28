@@ -383,6 +383,7 @@ export default function CalendarView() {
   const lastXRef = useRef(0);
   const tooltipRef = useRef(null);
   const tooltipAnchorRef = useRef(null);
+  const tooltipPointerRef = useRef(null);
   const blockedTimerRef = useRef(null);
   const loadedRangeRef = useRef(null);
   const pendingScrollAdjustRef = useRef(0);
@@ -921,9 +922,10 @@ export default function CalendarView() {
    *
    * The tooltip is rendered as a fixed overlay
    * outside the scroll container so it is never
-   * clipped. It flips below the booking when
-   * there is not enough room above and is
-   * clamped horizontally inside the viewport.
+   * clipped. It is centered over the cursor
+   * horizontally, flips below the booking when
+   * there is not enough room above, and is
+   * clamped inside the viewport.
    */
   const updateTooltipPosition = useCallback(() => {
     const node = tooltipRef.current;
@@ -931,9 +933,18 @@ export default function CalendarView() {
 
     if (!node || !anchor) return;
 
+    const rect = anchor.getBoundingClientRect();
+    const pointerX = tooltipPointerRef.current?.x;
+    const anchorBox = {
+      top: rect.top,
+      bottom: rect.bottom,
+      left: pointerX ?? rect.left,
+      width: pointerX === undefined ? rect.width : 0,
+    };
+
     setTooltipPosition(
       getTooltipPosition(
-        anchor.getBoundingClientRect(),
+        anchorBox,
         node.getBoundingClientRect(),
       ),
     );
@@ -2111,16 +2122,30 @@ export default function CalendarView() {
                               width:
                                 style.width,
                             }}
-                            onMouseEnter={(event) =>
+                            onMouseEnter={(event) => {
+                              tooltipAnchorRef.current =
+                                event.currentTarget;
+                              tooltipPointerRef.current = {
+                                x: event.clientX,
+                                y: event.clientY,
+                              };
                               setHovered({
                                 booking,
                                 anchor:
                                   event.currentTarget,
-                              })
-                            }
-                            onMouseLeave={() =>
-                              setHovered(null)
-                            }
+                              });
+                            }}
+                            onMouseMove={(event) => {
+                              tooltipPointerRef.current = {
+                                x: event.clientX,
+                                y: event.clientY,
+                              };
+                              updateTooltipPosition();
+                            }}
+                            onMouseLeave={() => {
+                              tooltipPointerRef.current = null;
+                              setHovered(null);
+                            }}
                           >
 
                             <div className="booking-block__label">
