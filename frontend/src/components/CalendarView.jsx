@@ -587,8 +587,7 @@ export default function CalendarView() {
             }
           });
           setBeds([...bedMap.values()].filter(
-            (bed) => bed.isActive !== false &&
-              (bed.room?.isBookable !== false || Boolean(bed.room?.allocation)),
+            (bed) => bed.isActive !== false,
           ));
           setBookings(normalizedBookings);
           setOccupancyBookings(normalizedOccupancy);
@@ -638,6 +637,7 @@ export default function CalendarView() {
 
     beds.forEach((bed) => {
       if (
+        bed.room?.isBookable !== false &&
         !bed.room?.allocation &&
         String(bed.status).toUpperCase() !== "HOME_LEAVE"
       ) {
@@ -1336,6 +1336,12 @@ export default function CalendarView() {
         if (index >= 0 && index < dates.length) flashBlockedCell(destinationBed.id, index);
         return;
       }
+      if (destinationBed.room?.isBookable === false) {
+        setBookingMoveNotice("This booking can't be moved to this bed because the room is non-bookable.");
+        const index = dayCount(rangeStart, startedAt);
+        if (index >= 0 && index < dates.length) flashBlockedCell(destinationBed.id, index);
+        return;
+      }
       if (String(destinationBed.status).toUpperCase() === "HOME_LEAVE") {
         setBookingMoveNotice("This booking can't be moved to this bed because the resident is on home leave.");
         const index = dayCount(rangeStart, startedAt);
@@ -1431,6 +1437,10 @@ export default function CalendarView() {
     if (!bookingMoveDraft || isSavingBookingMove) return;
     if (bookingMoveDraft.bed?.room?.allocation) {
       setBookingMoveError("This booking can't be moved to this bed because the room is allocated.");
+      return;
+    }
+    if (bookingMoveDraft.bed?.room?.isBookable === false) {
+      setBookingMoveError("This booking can't be moved to this bed because the room is non-bookable.");
       return;
     }
     if (String(bookingMoveDraft.bed?.status).toUpperCase() === "HOME_LEAVE") {
@@ -2009,6 +2019,22 @@ export default function CalendarView() {
                         <div className="booking-allocated__label">
                           <div className="booking-block__name">ALLOCATED</div>
                           <div className="booking-block__status">{allocation.purpose}</div>
+                        </div>
+                      </div>
+                    )}
+
+                    {!allocation && bed.room?.isBookable === false && (
+                      <div
+                        className="booking-block booking-allocated booking-non-bookable"
+                        style={{
+                          left: 0,
+                          width: dates.length * DAY_WIDTH,
+                        }}
+                        title="Non-bookable bed"
+                        aria-label="Non-bookable bed"
+                      >
+                        <div className="booking-allocated__label">
+                          <div className="booking-block__name">NON BOOKABLE</div>
                         </div>
                       </div>
                     )}

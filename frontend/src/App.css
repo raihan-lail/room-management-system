@@ -4115,6 +4115,22 @@ textarea,
   z-index: auto;
 }
 
+.booking-non-bookable {
+  background: var(--brand-danger-soft);
+  color: var(--brand-danger);
+
+  border-color: var(--brand-danger);
+  border-style: solid;
+}
+
+.booking-non-bookable .booking-allocated__label {
+  background: var(--brand-danger-soft);
+}
+
+.booking-non-bookable::before {
+  background: var(--brand-danger);
+}
+
 .booking-home-leave {
   background: var(--status-checked_out-bg);
   color: var(--status-checked_out-fg);
