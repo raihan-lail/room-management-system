@@ -190,7 +190,7 @@ export default function FrontDesk() {
     "near-end": 0,
     departure: 0,
   });
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [isSavingAction, setIsSavingAction] = useState(false);
   const [sendingReminderId, setSendingReminderId] = useState(null);
@@ -1493,7 +1493,13 @@ export default function FrontDesk() {
                 ) : isLoading ? (
                   <tr>
                     <td colSpan={tableColumnCount} className="muted">
-                      Loading {activeSegment.label.toLowerCase()}...
+                      <span className="table-loading">
+                        <i
+                          className="bi bi-arrow-repeat app-spinner"
+                          aria-hidden="true"
+                        />
+                        Loading {activeSegment.label.toLowerCase()}...
+                      </span>
                     </td>
                   </tr>
                 ) : pagedBookings.length === 0 ? (
