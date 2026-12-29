@@ -3216,6 +3216,13 @@ textarea,
   color: #64748b;
 }
 
+.table-loading {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+}
+
 .complain-notes {
   padding: 14px 16px 16px;
 }
@@ -3489,6 +3496,10 @@ textarea,
 }
 
 .calendar-view {
+  position: relative;
+}
+
+.calendar-stage {
   position: relative;
 }
 
@@ -4255,6 +4266,30 @@ textarea,
   line-height: 17px;
 
   color: #64748b;
+}
+
+.calendar-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  background: #ffffff;
+  border-radius: 10px;
+
+  font-size: 12px;
+  line-height: 17px;
+
+  color: #64748b;
+}
+
+.calendar-loading .bi {
+  font-size: 18px;
 }
 
 

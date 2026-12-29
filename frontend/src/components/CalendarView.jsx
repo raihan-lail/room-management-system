@@ -1766,6 +1766,8 @@ export default function CalendarView() {
           CALENDAR
       ========================== */}
 
+      <div className="calendar-stage">
+
       <div
         className="booking-calendar"
         ref={calendarRef}
@@ -1852,7 +1854,7 @@ export default function CalendarView() {
               Invalid calendar date range.
             </div>
           ) : isLoadingCalendar ? (
-            <div className="calendar-empty">Loading beds and bookings...</div>
+            <div className="calendar-empty" aria-hidden="true" />
           ) : calendarError ? (
             <div className="calendar-empty">{calendarError}</div>
           ) : activeBeds.length === 0 ? (
@@ -2200,6 +2202,15 @@ export default function CalendarView() {
           )}
 
         </div>
+
+      </div>
+
+      {isLoadingCalendar && dates.length > 0 && (
+        <div className="calendar-loading" role="status" aria-live="polite">
+          <i className="bi bi-arrow-repeat app-spinner" aria-hidden="true" />
+          Loading beds and bookings...
+        </div>
+      )}
 
       </div>
 
