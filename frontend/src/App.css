@@ -4240,14 +4240,25 @@ textarea,
   gap: 1px;
 
   width: max-content;
-  max-width: 260px;
+  max-width: 100%;
   height: 100%;
 
   padding: 0 5px;
 
   background: inherit;
 
+  overflow: hidden;
+
   box-sizing: border-box;
+}
+
+.calendar-home-leave-range__label span,
+.calendar-home-leave-range__label small {
+  max-width: 100%;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .calendar-home-leave-range--inside {
