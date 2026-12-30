@@ -354,7 +354,7 @@ erDiagram
   }
   RESIDENT {
     string id PK
-    string email NULL
+    string email "nullable"
     string siteId FK
     string fullName
     string phone
