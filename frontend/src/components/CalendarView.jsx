@@ -179,6 +179,12 @@ function clampMovePreview(container, left, top, width) {
   };
 }
 
+function shouldShowRangeDate(startDate, endDate, width) {
+  const isMultiDay = Boolean(endDate && endDate !== startDate);
+
+  return width >= (isMultiDay ? 3 : 2) * DAY_WIDTH;
+}
+
 function getDateRangeBox(startDate, endDate, rangeStart, dateCount) {
   if (!startDate || !endDate || dateCount === 0) return null;
 
@@ -2108,11 +2114,17 @@ export default function CalendarView() {
                       >
                         <div className="calendar-home-leave-range__label">
                           <span>IN HOUSE</span>
-                          <small>
-                            {homeLeaveStartDate && homeLeaveStartDate !== homeLeaveCheckInDate
-                              ? `${homeLeaveCheckInDate} >>> ${homeLeaveStartDate}`
-                              : homeLeaveCheckInDate}
-                          </small>
+                          {shouldShowRangeDate(
+                            homeLeaveCheckInDate,
+                            homeLeaveStartDate,
+                            homeLeaveRangeBox.width
+                          ) && (
+                            <small>
+                              {homeLeaveStartDate && homeLeaveStartDate !== homeLeaveCheckInDate
+                                ? `${homeLeaveCheckInDate} - ${homeLeaveStartDate}`
+                                : homeLeaveCheckInDate}
+                            </small>
+                          )}
                         </div>
                       </div>
                     )}
@@ -2184,11 +2196,17 @@ export default function CalendarView() {
                       >
                         <div className="calendar-home-leave-range__label">
                           <span>HOME LEAVE</span>
-                          <small>
-                            {range.endDate && range.endDate !== range.startDate
-                              ? `${range.startDate} - ${range.endDate}`
-                              : range.startDate}
-                          </small>
+                          {shouldShowRangeDate(
+                            range.startDate,
+                            range.endDate,
+                            range.box.width
+                          ) && (
+                            <small>
+                              {range.endDate && range.endDate !== range.startDate
+                                ? `${range.startDate} - ${range.endDate}`
+                                : range.startDate}
+                            </small>
+                          )}
                         </div>
                       </div>
                     ))}
