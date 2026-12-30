@@ -100,12 +100,18 @@ function toMapBooking(bed) {
   const booking = bed?.bookings?.[0];
   if (!booking) return null;
   const resident = booking.resident;
+  const homeLeaves = Array.isArray(booking?.homeLeaves) ? booking.homeLeaves : [];
+  const activeHomeLeave =
+    homeLeaves.find((leave) =>
+      ["ACTIVE", "UPCOMING"].includes(String(leave?.status).toUpperCase())
+    ) ?? homeLeaves[0] ?? null;
   return {
     ...booking,
     room: bed?.room?.name ?? "",
     bed,
     guest: {
       name: resident?.fullName ?? "Unknown resident",
+      company: resident?.company ?? "",
       gender: resident?.gender ?? "",
       country: resident?.nationality ?? "",
       dept: resident?.department ?? "",
@@ -118,6 +124,9 @@ function toMapBooking(bed) {
       : "",
     started_at: String(booking?.startedAt ?? "").slice(0, 10),
     ended_at: String(booking?.endedAt ?? "").slice(0, 10),
+    home_leave_started_at: activeHomeLeave?.startedAt
+      ? String(activeHomeLeave.startedAt).slice(0, 10)
+      : "",
   };
 }
 

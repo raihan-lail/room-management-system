@@ -179,16 +179,34 @@ function clampMovePreview(container, left, top, width) {
   };
 }
 
-function getDateMarkerLeft(dateStr, rangeStart, dateCount) {
-  if (!dateStr || dateCount === 0) return null;
+function getDateRangeBox(startDate, endDate, rangeStart, dateCount) {
+  if (!startDate || !endDate || dateCount === 0) return null;
 
-  const index = dayCount(rangeStart, dateStr);
-
-  if (!Number.isFinite(index) || index < 0 || index >= dateCount) {
+  if (!parseDate(startDate) || !parseDate(endDate) || !parseDate(rangeStart)) {
     return null;
   }
 
-  return index * DAY_WIDTH;
+  const startIndex = dayCount(rangeStart, startDate);
+  const endIndex = dayCount(rangeStart, endDate);
+
+  if (!Number.isFinite(startIndex) || !Number.isFinite(endIndex)) {
+    return null;
+  }
+
+  const boxStart = Math.max(0, Math.min(startIndex, dateCount));
+  const boxEnd = Math.max(
+    boxStart,
+    Math.min(Math.max(startIndex, endIndex) + 1, dateCount)
+  );
+
+  if (boxEnd <= boxStart) {
+    return null;
+  }
+
+  return {
+    left: boxStart * DAY_WIDTH,
+    width: (boxEnd - boxStart) * DAY_WIDTH,
+  };
 }
 
 function bookingOverlaps(
@@ -1885,20 +1903,13 @@ export default function CalendarView() {
               );
               const homeLeaveCheckInDate = homeLeaveBooking?.started_at || "";
               const homeLeaveStartDate = homeLeaveBooking?.home_leave_started_at || "";
-              const homeLeaveCheckInMarkerLeft = getDateMarkerLeft(
+              const homeLeaveRangeBox = getDateRangeBox(
                 homeLeaveCheckInDate,
+                homeLeaveStartDate || homeLeaveCheckInDate,
                 rangeStart,
                 dates.length
               );
-              const homeLeaveStartMarkerLeft = getDateMarkerLeft(
-                homeLeaveStartDate,
-                rangeStart,
-                dates.length
-              );
-              const sameHomeLeaveMarker =
-                homeLeaveCheckInMarkerLeft !== null &&
-                homeLeaveCheckInMarkerLeft === homeLeaveStartMarkerLeft;
-              const inHouseHomeLeaveMarkers = roomBookings
+              const inHouseHomeLeaveRanges = roomBookings
                 .filter(
                   (booking) =>
                     String(booking.status).toUpperCase() === "IN_HOUSE"
@@ -1910,48 +1921,30 @@ export default function CalendarView() {
                         return [];
                       }
 
-                      const markerKey =
-                        leave?.id || `${booking.id}-${leaveIndex}`;
-                      const markers = [];
                       const leaveStartDate = leave?.startedAt
                         ? String(leave.startedAt).slice(0, 10)
                         : "";
-                      const leaveStartLeft = getDateMarkerLeft(
-                        leaveStartDate,
-                        rangeStart,
-                        dates.length
-                      );
-
-                      if (leaveStartLeft !== null) {
-                        markers.push({
-                          key: `${markerKey}-out`,
-                          type: "leave",
-                          label: "CHECK OUT",
-                          date: leaveStartDate,
-                          left: leaveStartLeft,
-                        });
-                      }
-
                       const returnedDate = leave?.returnedAt
                         ? String(leave.returnedAt).slice(0, 10)
                         : "";
-                      const returnedLeft = getDateMarkerLeft(
+                      const box = getDateRangeBox(
+                        leaveStartDate,
                         returnedDate,
                         rangeStart,
                         dates.length
                       );
 
-                      if (returnedLeft !== null) {
-                        markers.push({
-                          key: `${markerKey}-in`,
-                          type: "return",
-                          label: "RETURNED",
-                          date: returnedDate,
-                          left: returnedLeft,
-                        });
+                      if (!box) {
+                        return [];
                       }
 
-                      return markers;
+                      return [{
+                        key: leave?.id || `${booking.id}-${leaveIndex}`,
+                        box,
+                        startDate: leaveStartDate,
+                        endDate: returnedDate,
+                        resident: guestBadgeLabel(booking, "Unknown resident"),
+                      }];
                     })
                 );
 
@@ -2104,25 +2097,23 @@ export default function CalendarView() {
                       </div>
                     )}
 
-                    {homeLeaveBooking && homeLeaveCheckInMarkerLeft !== null && (
+                    {homeLeaveBooking && homeLeaveRangeBox && (
                       <div
-                        className={`calendar-home-leave-marker calendar-home-leave-marker--checkin${sameHomeLeaveMarker ? " calendar-home-leave-marker--combined" : ""}`}
-                        style={{ left: Math.max(0, Math.min(homeLeaveCheckInMarkerLeft - 31, dates.length * DAY_WIDTH - 64)) }}
-                        title={`${sameHomeLeaveMarker ? "Checked in and leave started" : "Checked in"} · ${homeLeaveCheckInDate}`}
+                        className="calendar-home-leave-marker calendar-home-leave-range calendar-home-leave-range--inside"
+                        style={{
+                          left: homeLeaveRangeBox.left + 1,
+                          width: homeLeaveRangeBox.width - 2,
+                        }}
+                        title={`In house · ${homeLeaveResident} · ${homeLeaveCheckInDate}${homeLeaveStartDate && homeLeaveStartDate !== homeLeaveCheckInDate ? ` – ${homeLeaveStartDate}` : ""}`}
                       >
-                        <span>{sameHomeLeaveMarker ? "CHECK IN + OUT" : "CHECK IN"}</span>
-                        <small>{homeLeaveCheckInDate}</small>
-                      </div>
-                    )}
-
-                    {homeLeaveBooking && homeLeaveStartMarkerLeft !== null && !sameHomeLeaveMarker && (
-                      <div
-                        className="calendar-home-leave-marker calendar-home-leave-marker--leave"
-                        style={{ left: Math.max(0, Math.min(homeLeaveStartMarkerLeft - 31, dates.length * DAY_WIDTH - 64)) }}
-                        title={`Leave started · ${homeLeaveStartDate}`}
-                      >
-                        <span>CHECK OUT</span>
-                        <small>{homeLeaveStartDate}</small>
+                        <div className="calendar-home-leave-range__label">
+                          <span>IN HOUSE</span>
+                          <small>
+                            {homeLeaveStartDate && homeLeaveStartDate !== homeLeaveCheckInDate
+                              ? `${homeLeaveCheckInDate} >>> ${homeLeaveStartDate}`
+                              : homeLeaveCheckInDate}
+                          </small>
+                        </div>
                       </div>
                     )}
 
@@ -2181,15 +2172,24 @@ export default function CalendarView() {
                       }
                     )}
 
-                    {inHouseHomeLeaveMarkers.map((marker) => (
+                    {inHouseHomeLeaveRanges.map((range) => (
                       <div
-                        key={marker.key}
-                        className={`calendar-home-leave-marker calendar-home-leave-marker--${marker.type} calendar-home-leave-marker--in-house`}
-                        style={{ left: Math.max(0, Math.min(marker.left - 31, dates.length * DAY_WIDTH - 64)) }}
-                        title={`${marker.label === "RETURNED" ? "Returned" : "Left for leave"} · ${marker.date}`}
+                        key={range.key}
+                        className="calendar-home-leave-marker calendar-home-leave-range calendar-home-leave-range--home-leave calendar-home-leave-range--inside"
+                        style={{
+                          left: range.box.left + 1,
+                          width: range.box.width - 2,
+                        }}
+                        title={`Home leave · ${range.resident} · ${range.startDate}${range.endDate && range.endDate !== range.startDate ? ` - ${range.endDate}` : ""}`}
                       >
-                        {marker.label}
-                        <small>{marker.date}</small>
+                        <div className="calendar-home-leave-range__label">
+                          <span>HOME LEAVE</span>
+                          <small>
+                            {range.endDate && range.endDate !== range.startDate
+                              ? `${range.startDate} - ${range.endDate}`
+                              : range.startDate}
+                          </small>
+                        </div>
                       </div>
                     ))}
 
